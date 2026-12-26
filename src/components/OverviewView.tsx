@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Plus } from 'lucide-react';
 import type {
   ActionLogRecord,
   ComplianceAlertRecord,
@@ -8,8 +9,18 @@ import type {
   VehicleRecord,
 } from '../../shared/types.ts';
 import { evaluatePreClearance } from '../lib/compliance.ts';
+import {
+  readTrafficCache,
+  type CorridorId,
+  type CorridorTrafficSnapshot,
+} from '../lib/borderCheckins.ts';
+import { CorridorAnalyticsCard } from './CorridorAnalyticsCard.tsx';
+import { StandingTimeCalculatorCard } from './StandingTimeCalculatorCard.tsx';
+import { FuelAnomalyCard } from './FuelAnomalyCard.tsx';
+import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
 
 interface OverviewViewProps {
+  ownerId: string;
   trips: TripRecord[];
   vehicles: VehicleRecord[];
   drivers: DriverRecord[];
@@ -17,11 +28,19 @@ interface OverviewViewProps {
   complianceAlerts: ComplianceAlertRecord[];
   actionLogs: ActionLogRecord[];
   onNavigate: (tab: 'intake' | 'compliance' | 'map' | 'logs', entityId?: string) => void;
+  onLogAppended: (log: ActionLogRecord) => void;
+  onOpenFleetModal: (modal: FleetEntityModalState) => void;
   onSeedSample?: () => void;
   seeding?: boolean;
+  canCreateTrip?: boolean;
+  canEditTrip?: boolean;
+  canManageVehiclesDrivers?: boolean;
+  canUploadDocs?: boolean;
+  canFlagFuel?: boolean;
 }
 
 export function OverviewView({
+  ownerId,
   trips,
   vehicles,
   drivers,
@@ -29,9 +48,19 @@ export function OverviewView({
   complianceAlerts,
   actionLogs,
   onNavigate,
+  onLogAppended,
+  onOpenFleetModal,
   onSeedSample,
   seeding,
+  canCreateTrip = true,
+  canEditTrip = true,
+  canManageVehiclesDrivers = true,
+  canUploadDocs = true,
+  canFlagFuel = true,
 }: OverviewViewProps) {
+  const [trafficSnapshots, setTrafficSnapshots] = useState<
+    Partial<Record<CorridorId, CorridorTrafficSnapshot>>
+  >(() => readTrafficCache());
   const pendingDocs = documents.filter(
     (d) => d.billingStage !== 'DISPATCHER_APPROVED_BILLING'
   ).length;
@@ -63,14 +92,50 @@ export function OverviewView({
               {seeding ? 'Loading Sample Fleet…' : 'Load Sample SADC Fleet'}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onNavigate('intake')}
-            className="px-4 py-2 text-sm font-medium text-ink border border-border-hairline hover:bg-surface-muted rounded-md transition-colors whitespace-nowrap"
-          >
-            Upload First Slip
-          </button>
+          {canUploadDocs && (
+            <button
+              type="button"
+              onClick={() => onNavigate('intake')}
+              className="px-4 py-2 text-sm font-medium text-ink border border-border-hairline hover:bg-surface-muted rounded-md transition-colors whitespace-nowrap"
+            >
+              Upload First Slip
+            </button>
+          )}
         </div>
+        {(canManageVehiclesDrivers || canCreateTrip) && (
+          <div className="mt-5 pt-5 border-t border-border-hairline flex flex-wrap items-center justify-center gap-3 text-xs font-medium">
+            {canManageVehiclesDrivers && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenFleetModal({ kind: 'VEHICLE' })}
+                  className="inline-flex items-center gap-1 text-brand hover:underline whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Vehicle</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenFleetModal({ kind: 'DRIVER' })}
+                  className="inline-flex items-center gap-1 text-brand hover:underline whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Driver</span>
+                </button>
+              </>
+            )}
+            {canCreateTrip && (
+              <button
+                type="button"
+                onClick={() => onOpenFleetModal({ kind: 'TRIP' })}
+                className="inline-flex items-center gap-1 text-brand hover:underline whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Trip</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -108,6 +173,29 @@ export function OverviewView({
         </div>
       </div>
 
+      <CorridorAnalyticsCard
+        ownerId={ownerId}
+        trips={trips}
+        actionLogs={actionLogs}
+        onLogAppended={onLogAppended}
+        onTrafficUpdated={setTrafficSnapshots}
+      />
+
+      <StandingTimeCalculatorCard
+        trips={trips}
+        actionLogs={actionLogs}
+        trafficSnapshots={trafficSnapshots}
+      />
+
+      <FuelAnomalyCard
+        ownerId={ownerId}
+        documents={documents}
+        trips={trips}
+        onNavigate={onNavigate}
+        onLogAppended={onLogAppended}
+        canFlag={canFlagFuel}
+      />
+
       <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
         <div className="px-5 py-4 border-b border-border-hairline flex items-center justify-between gap-4">
           <div>
@@ -116,14 +204,26 @@ export function OverviewView({
               Live pre-clearance status and corridor routing across SADC border posts
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('compliance')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline whitespace-nowrap shrink-0"
-          >
-            <span>Open Compliance Gate</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            {canCreateTrip && (
+              <button
+                type="button"
+                onClick={() => onOpenFleetModal({ kind: 'TRIP' })}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-white bg-brand hover:bg-brand-hover rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Trip</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('compliance')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline whitespace-nowrap shrink-0"
+            >
+              <span>Open Compliance Gate</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -184,6 +284,15 @@ export function OverviewView({
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-3 text-xs font-medium">
+                        {canEditTrip && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFleetModal({ kind: 'TRIP', existing: trip })}
+                            className="text-ink-muted hover:text-ink"
+                          >
+                            Edit
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onNavigate('intake', trip.id)}

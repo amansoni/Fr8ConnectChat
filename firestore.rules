@@ -15,6 +15,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -29,6 +33,26 @@ service cloud.firestore {
 
     function isOwner(ownerId) {
       return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function memberDocPath(ownerId) {
+      return /databases/$(database)/documents/workspaceMembers/$(ownerId + '_' + request.auth.uid);
+    }
+
+    function isTeamMember(ownerId) {
+      return isSignedIn() && exists(memberDocPath(ownerId));
+    }
+
+    function memberRole(ownerId) {
+      return get(memberDocPath(ownerId)).data.role;
+    }
+
+    function canReadWorkspace(ownerId) {
+      return isOwner(ownerId) || isTeamMember(ownerId);
+    }
+
+    function hasWorkspaceRole(ownerId, allowedRoles) {
+      return isOwner(ownerId) || (isTeamMember(ownerId) && memberRole(ownerId) in allowedRoles);
     }
 
     function isStrLen(val, minLen, maxLen) {
@@ -57,7 +81,7 @@ service cloud.firestore {
           'lastGpsLat', 'lastGpsLng', 'heading', 'status'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && isStrLen(data.registration, 1, 32)
         && isStrLen(data.makeModel, 1, 120)
         && isStrLen(data.corridor, 1, 120)
@@ -81,7 +105,7 @@ service cloud.firestore {
           'pdpExpiryDate', 'passportExpiryDate', 'medicalExpiryDate', 'assignedVehicleId'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && isStrLen(data.fullName, 1, 120)
         && isStrLen(data.whatsappNumber, 4, 32)
         && isStrLen(data.pdpExpiryDate, 8, 16)
@@ -106,7 +130,7 @@ service cloud.firestore {
           'dispatchStatus', 'etaLabel', 'routeDistanceKm', 'routeDurationMin'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && isStrLen(data.tripRef, 1, 64)
         && isValidId(data.vehicleId)
         && isValidId(data.driverId)
@@ -144,7 +168,7 @@ service cloud.firestore {
           'driverCard', 'dispatcherCard', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && isValidId(data.tripId)
         && isStrLen(data.tripRef, 1, 64)
         && isStrLen(data.driverName, 1, 120)
@@ -178,7 +202,7 @@ service cloud.firestore {
           'whatsappAlertCard'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && data.entityType in ['VEHICLE', 'DRIVER', 'TRIP']
         && isValidId(data.entityId)
         && isStrLen(data.entityLabel, 1, 120)
@@ -197,12 +221,56 @@ service cloud.firestore {
           'id', 'ownerId', 'actionType', 'sourceEntityId', 'summary', 'payload', 'createdAt'
         ])
         && isValidId(data.id)
-        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
         && isStrLen(data.actionType, 1, 64)
         && isStrLen(data.sourceEntityId, 1, 128)
         && isStrLen(data.summary, 1, 300)
         && data.payload is map
         && isStrLen(data.createdAt, 1, 64);
+    }
+
+    function isValidTeamInvite(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'workspaceName', 'email', 'displayName',
+          'role', 'status', 'invitedByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceName', 'email', 'displayName',
+          'role', 'status', 'invitedByEmail', 'acceptedByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isStrLen(data.workspaceName, 1, 120)
+        && isStrLen(data.email, 3, 200)
+        && data.email == data.email.lower()
+        && isStrLen(data.displayName, 1, 120)
+        && data.role in ['DISPATCHER', 'COMPLIANCE_OFFICER', 'FINANCE_CLERK', 'VIEWER']
+        && data.status in ['PENDING', 'ACTIVE', 'REVOKED']
+        && isStrLen(data.invitedByEmail, 3, 200)
+        && (!('acceptedByUid' in data) || isValidId(data.acceptedByUid))
+        && isStrLen(data.createdAt, 1, 64)
+        && isStrLen(data.updatedAt, 1, 64);
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'memberUid', 'workspaceName', 'email',
+          'displayName', 'role', 'inviteId', 'joinedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'memberUid', 'workspaceName', 'email',
+          'displayName', 'role', 'inviteId', 'joinedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.memberUid)
+        && data.id == data.ownerId + '_' + data.memberUid
+        && isStrLen(data.workspaceName, 1, 120)
+        && isStrLen(data.email, 3, 200)
+        && isStrLen(data.displayName, 1, 120)
+        && data.role in ['DISPATCHER', 'COMPLIANCE_OFFICER', 'FINANCE_CLERK', 'VIEWER']
+        && isValidId(data.inviteId)
+        && isStrLen(data.joinedAt, 1, 64);
     }
 
     match /users/{userId} {
@@ -217,14 +285,88 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /vehicles/{vehicleId} {
-      allow get: if isValidId(vehicleId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(vehicleId) && isValidVehicle(incoming()) && incoming().id == vehicleId;
-      allow update: if isVerified() && isValidId(vehicleId) && isOwner(existing().ownerId)
-        && isValidVehicle(incoming())
+    match /teamInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isOwner(existing().ownerId)
+        || (isVerified() && existing().email == authEmailLower())
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid
+        || (isVerified() && existing().email == authEmailLower())
+      );
+      allow create: if isVerified() && isValidId(inviteId) && isValidTeamInvite(incoming())
+        && incoming().id == inviteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'PENDING';
+      allow update: if isVerified() && isValidId(inviteId) && isValidTeamInvite(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'displayName', 'updatedAt']))
+          || (
+            existing().email == authEmailLower()
+            && existing().status == 'PENDING'
+            && incoming().acceptedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt'])
+            && (
+              incoming().status == 'REVOKED'
+              || (
+                incoming().status == 'ACTIVE'
+                && existsAfter(/databases/$(database)/documents/workspaceMembers/$(existing().ownerId + '_' + request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isVerified() && isValidId(inviteId) && isOwner(existing().ownerId);
+    }
+
+    match /workspaceMembers/{memberId} {
+      allow get: if isValidId(memberId) && (
+        isOwner(existing().ownerId)
+        || existing().memberUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid
+        || existing().memberUid == request.auth.uid
+      );
+      // Prevent self-assigned roles: invited user must reference an existing PENDING invite addressed to their verified email
+      // and atomically flip it to ACTIVE in the same writeBatch
+      allow create: if isVerified() && isValidId(memberId) && isValidWorkspaceMember(incoming())
+        && incoming().id == memberId
+        && incoming().memberUid == request.auth.uid
+        && incoming().ownerId != request.auth.uid
+        && incoming().email == authEmailLower()
+        && exists(/databases/$(database)/documents/teamInvites/$(incoming().inviteId))
+        && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.ownerId == incoming().ownerId
+        && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.email == authEmailLower()
+        && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.role == incoming().role
+        && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.status == 'PENDING'
+        && getAfter(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.status == 'ACTIVE';
+      allow update: if isVerified() && isValidId(memberId) && isOwner(existing().ownerId)
+        && isValidWorkspaceMember(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().memberUid == existing().memberUid
+        && incoming().inviteId == existing().inviteId
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
+      allow delete: if isVerified() && isValidId(memberId) && (
+        isOwner(existing().ownerId)
+        || existing().memberUid == request.auth.uid
+      );
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(vehicleId) && isValidVehicle(incoming()) && incoming().id == vehicleId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER']);
+      allow update: if isVerified() && isValidId(vehicleId) && isValidVehicle(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && hasWorkspaceRole(existing().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER'])
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'cofExpiryDate', 'cbrtaPermitNo', 'cbrtaExpiryDate', 'yellowCardExpiryDate',
           'lastGpsLat', 'lastGpsLng', 'heading', 'status', 'corridor'
@@ -233,13 +375,14 @@ service cloud.firestore {
     }
 
     match /drivers/{driverId} {
-      allow get: if isValidId(driverId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(driverId) && isValidDriver(incoming()) && incoming().id == driverId;
-      allow update: if isVerified() && isValidId(driverId) && isOwner(existing().ownerId)
-        && isValidDriver(incoming())
+      allow get: if isValidId(driverId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(driverId) && isValidDriver(incoming()) && incoming().id == driverId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER']);
+      allow update: if isVerified() && isValidId(driverId) && isValidDriver(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().id == existing().id
+        && hasWorkspaceRole(existing().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER'])
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'fullName', 'whatsappNumber', 'pdpExpiryDate', 'passportExpiryDate', 'medicalExpiryDate', 'assignedVehicleId'
         ]);
@@ -247,13 +390,14 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
-      allow get: if isValidId(tripId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(tripId) && isValidTrip(incoming()) && incoming().id == tripId;
-      allow update: if isVerified() && isValidId(tripId) && isOwner(existing().ownerId)
-        && isValidTrip(incoming())
+      allow get: if isValidId(tripId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(tripId) && isValidTrip(incoming()) && incoming().id == tripId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER']);
+      allow update: if isVerified() && isValidId(tripId) && isValidTrip(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().id == existing().id
+        && hasWorkspaceRole(existing().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER'])
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'bursStatus', 'bursReference', 'sad500Ref', 'rfmRef', 'sadcOriginCertRef',
           'dispatchStatus', 'etaLabel', 'routeDistanceKm', 'routeDurationMin', 'borderPost'
@@ -262,15 +406,17 @@ service cloud.firestore {
     }
 
     match /documents/{docId} {
-      allow get: if isValidId(docId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(docId) && isValidDocument(incoming()) && incoming().id == docId;
-      allow update: if isVerified() && isValidId(docId) && isOwner(existing().ownerId)
+      allow get: if isValidId(docId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(docId) && isValidDocument(incoming()) && incoming().id == docId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER', 'FINANCE_CLERK']);
+      allow update: if isVerified() && isValidId(docId)
         && existing().billingStage != 'DISPATCHER_APPROVED_BILLING'
         && isValidDocument(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
+        && hasWorkspaceRole(existing().ownerId, ['DISPATCHER', 'FINANCE_CLERK'])
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'extractedFields', 'anomalies', 'overallConfidence', 'lowestConfidence',
           'billingStage', 'version', 'driverConfirmedAt', 'dispatcherApprovedAt',
@@ -280,21 +426,23 @@ service cloud.firestore {
     }
 
     match /complianceAlerts/{alertId} {
-      allow get: if isValidId(alertId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(alertId) && isValidComplianceAlert(incoming()) && incoming().id == alertId;
-      allow update: if isVerified() && isValidId(alertId) && isOwner(existing().ownerId)
-        && isValidComplianceAlert(incoming())
+      allow get: if isValidId(alertId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(alertId) && isValidComplianceAlert(incoming()) && incoming().id == alertId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER']);
+      allow update: if isVerified() && isValidId(alertId) && isValidComplianceAlert(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().id == existing().id
+        && hasWorkspaceRole(existing().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER'])
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'expiryDate', 'daysRemaining', 'tier', 'whatsappAlertCard']);
       allow delete: if isVerified() && isValidId(alertId) && isOwner(existing().ownerId);
     }
 
     match /actionLogs/{logId} {
-      allow get: if isValidId(logId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
-      allow create: if isVerified() && isValidId(logId) && isValidActionLog(incoming()) && incoming().id == logId;
+      allow get: if isValidId(logId) && canReadWorkspace(existing().ownerId);
+      allow list: if isSignedIn() && canReadWorkspace(existing().ownerId);
+      allow create: if isVerified() && isValidId(logId) && isValidActionLog(incoming()) && incoming().id == logId
+        && hasWorkspaceRole(incoming().ownerId, ['DISPATCHER', 'COMPLIANCE_OFFICER', 'FINANCE_CLERK']);
       allow update, delete: if false;
     }
   }

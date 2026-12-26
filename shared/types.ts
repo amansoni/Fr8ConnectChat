@@ -233,7 +233,51 @@ export type ActionEventType =
   | 'HOLD_PRE_CLEARANCE'
   | 'COMPLIANCE_ALERT_ACKNOWLEDGED'
   | 'ROUTE_OPTIMIZED'
-  | 'TRIP_DISPATCHED';
+  | 'TRIP_DISPATCHED'
+  | 'BORDER_ARRIVED'
+  | 'BORDER_CLEARED'
+  | 'VEHICLE_SAVED'
+  | 'DRIVER_SAVED'
+  | 'TRIP_SAVED'
+  | 'FUEL_ANOMALY_FLAGGED'
+  | 'TEAM_INVITE_CREATED'
+  | 'TEAM_INVITE_ACCEPTED'
+  | 'TEAM_MEMBER_UPDATED'
+  | 'TEAM_MEMBER_REMOVED';
+
+export type TeamRole =
+  | 'DISPATCHER'
+  | 'COMPLIANCE_OFFICER'
+  | 'FINANCE_CLERK'
+  | 'VIEWER';
+
+export type WorkspaceRole = 'OWNER' | TeamRole;
+
+export interface TeamInviteRecord {
+  id: string;
+  ownerId: string;
+  workspaceName: string;
+  email: string;
+  displayName: string;
+  role: TeamRole;
+  status: 'PENDING' | 'ACTIVE' | 'REVOKED';
+  invitedByEmail: string;
+  acceptedByUid?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceMemberRecord {
+  id: string; // ownerId_memberUid
+  ownerId: string;
+  memberUid: string;
+  workspaceName: string;
+  email: string;
+  displayName: string;
+  role: TeamRole;
+  inviteId: string;
+  joinedAt: string;
+}
 
 export interface ActionLogRecord {
   id: string;

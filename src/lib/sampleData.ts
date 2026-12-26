@@ -27,10 +27,26 @@ export function buildSampleFleetSeed(ownerId: string): {
   actionLogs: ActionLogRecord[];
 } {
   const nowIso = new Date().toISOString();
+  const scope = ownerId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'user';
+
+  const vehGp442 = `veh-${scope}-gp-442`;
+  const vehGp719 = `veh-${scope}-gp-719`;
+  const vehGp903 = `veh-${scope}-gp-903`;
+
+  const drvThabo = `drv-${scope}-thabo`;
+  const drvSipho = `drv-${scope}-sipho`;
+  const drvFarai = `drv-${scope}-farai`;
+
+  const trp4801 = `trp-${scope}-4801`;
+  const trp4804 = `trp-${scope}-4804`;
+  const trp4809 = `trp-${scope}-4809`;
+
+  const docDiesel4801 = `doc-${scope}-diesel-4801`;
+  const docWb4804 = `doc-${scope}-wb-4804`;
 
   const vehicles: VehicleRecord[] = [
     {
-      id: 'veh-gp-442',
+      id: vehGp442,
       ownerId,
       registration: 'KJ 442 GP',
       makeModel: 'Scania R500 Interlink',
@@ -45,7 +61,7 @@ export function buildSampleFleetSeed(ownerId: string): {
       status: 'active',
     },
     {
-      id: 'veh-gp-719',
+      id: vehGp719,
       ownerId,
       registration: 'LM 719 GP',
       makeModel: 'Volvo FH16 540 Superlink',
@@ -60,7 +76,7 @@ export function buildSampleFleetSeed(ownerId: string): {
       status: 'border_hold',
     },
     {
-      id: 'veh-gp-903',
+      id: vehGp903,
       ownerId,
       registration: 'MN 903 GP',
       makeModel: 'Mercedes-Benz Actros 2652',
@@ -78,44 +94,44 @@ export function buildSampleFleetSeed(ownerId: string): {
 
   const drivers: DriverRecord[] = [
     {
-      id: 'drv-thabo',
+      id: drvThabo,
       ownerId,
       fullName: 'Thabo Mokoena',
       whatsappNumber: '+27824419012',
       pdpExpiryDate: dateOffset(112),
       passportExpiryDate: dateOffset(420),
       medicalExpiryDate: dateOffset(190),
-      assignedVehicleId: 'veh-gp-442',
+      assignedVehicleId: vehGp442,
     },
     {
-      id: 'drv-sipho',
+      id: drvSipho,
       ownerId,
       fullName: 'Sipho Ndlovu',
       whatsappNumber: '+27837192844',
       pdpExpiryDate: dateOffset(9),
       passportExpiryDate: dateOffset(265),
       medicalExpiryDate: dateOffset(45),
-      assignedVehicleId: 'veh-gp-719',
+      assignedVehicleId: vehGp719,
     },
     {
-      id: 'drv-farai',
+      id: drvFarai,
       ownerId,
       fullName: 'Farai Chikwanda',
       whatsappNumber: '+263772903118',
       pdpExpiryDate: dateOffset(28),
       passportExpiryDate: dateOffset(180),
       medicalExpiryDate: dateOffset(150),
-      assignedVehicleId: 'veh-gp-903',
+      assignedVehicleId: vehGp903,
     },
   ];
 
   const trips: TripRecord[] = [
     {
-      id: 'trp-4801',
+      id: trp4801,
       ownerId,
       tripRef: 'KD-4801',
-      vehicleId: 'veh-gp-442',
-      driverId: 'drv-thabo',
+      vehicleId: vehGp442,
+      driverId: drvThabo,
       origin: 'Johannesburg City Deep',
       originLat: -26.2286,
       originLng: 28.0816,
@@ -135,11 +151,11 @@ export function buildSampleFleetSeed(ownerId: string): {
       routeDurationMin: 448,
     },
     {
-      id: 'trp-4804',
+      id: trp4804,
       ownerId,
       tripRef: 'KD-4804',
-      vehicleId: 'veh-gp-719',
-      driverId: 'drv-sipho',
+      vehicleId: vehGp719,
+      driverId: drvSipho,
       origin: 'Pretoria Rosslyn Depot',
       originLat: -25.6226,
       originLng: 28.0972,
@@ -159,11 +175,11 @@ export function buildSampleFleetSeed(ownerId: string): {
       routeDurationMin: 615,
     },
     {
-      id: 'trp-4809',
+      id: trp4809,
       ownerId,
       tripRef: 'KD-4809',
-      vehicleId: 'veh-gp-903',
-      driverId: 'drv-farai',
+      vehicleId: vehGp903,
+      driverId: drvFarai,
       origin: 'Johannesburg City Deep',
       originLat: -26.2286,
       originLng: 28.0816,
@@ -196,7 +212,7 @@ export function buildSampleFleetSeed(ownerId: string): {
   ];
   const dieselAnomalies = runDocumentAnomalyChecks('DIESEL_DOCKET', dieselFields, ['thermal_fade']);
   const dieselInput = {
-    docId: 'doc-diesel-4801',
+    docId: docDiesel4801,
     tripRef: 'KD-4801',
     vehicleReg: 'KJ 442 GP',
     driverName: 'Thabo Mokoena',
@@ -220,7 +236,7 @@ export function buildSampleFleetSeed(ownerId: string): {
   ];
   const weighAnomalies = runDocumentAnomalyChecks('WEIGHBRIDGE_SLIP', weighFields, ['rain_stained']);
   const weighInput = {
-    docId: 'doc-wb-4804',
+    docId: docWb4804,
     tripRef: 'KD-4804',
     vehicleReg: 'LM 719 GP',
     driverName: 'Sipho Ndlovu',
@@ -236,9 +252,9 @@ export function buildSampleFleetSeed(ownerId: string): {
 
   const documents: ExtractedDocumentRecord[] = [
     {
-      id: 'doc-diesel-4801',
+      id: docDiesel4801,
       ownerId,
-      tripId: 'trp-4801',
+      tripId: trp4801,
       tripRef: 'KD-4801',
       driverName: 'Thabo Mokoena',
       driverPhone: '+27824419012',
@@ -257,9 +273,9 @@ export function buildSampleFleetSeed(ownerId: string): {
       updatedAt: nowIso,
     },
     {
-      id: 'doc-wb-4804',
+      id: docWb4804,
       ownerId,
-      tripId: 'trp-4804',
+      tripId: trp4804,
       tripRef: 'KD-4804',
       driverName: 'Sipho Ndlovu',
       driverPhone: '+27837192844',
@@ -283,19 +299,19 @@ export function buildSampleFleetSeed(ownerId: string): {
 
   const actionLogs: ActionLogRecord[] = [
     {
-      id: 'log-seed-1',
+      id: `log-${scope}-seed-1`,
       ownerId,
       actionType: 'DOCUMENT_EXTRACTED',
-      sourceEntityId: 'doc-diesel-4801',
+      sourceEntityId: docDiesel4801,
       summary: 'Diesel docket extracted for KD-4801 (KJ 442 GP) · 87% avg confidence · Driver 1-tap card ready',
       payload: documents[0].driverCard.message as unknown as Record<string, unknown>,
       createdAt: nowIso,
     },
     {
-      id: 'log-seed-2',
+      id: `log-${scope}-seed-2`,
       ownerId,
       actionType: 'HOLD_PRE_CLEARANCE',
-      sourceEntityId: 'trp-4804',
+      sourceEntityId: trp4804,
       summary: 'HOLD issued for KD-4804 (LM 719 GP) · Missing BURS PROCEED TO BORDER reference & RFM',
       payload: {
         action_type: 'HOLD_PRE_CLEARANCE',

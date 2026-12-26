@@ -219,3 +219,60 @@ export async function appendActionLog(entry: ActionLogRecord): Promise<void> {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
+
+export async function saveVehicleRecord(record: VehicleRecord): Promise<void> {
+  const path = `vehicles/${record.id}`;
+  try {
+    await setDoc(doc(db, 'vehicles', record.id), stripUndefined(record));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function saveDriverRecord(record: DriverRecord): Promise<void> {
+  const path = `drivers/${record.id}`;
+  try {
+    await setDoc(doc(db, 'drivers', record.id), stripUndefined(record));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function saveTripRecord(record: TripRecord): Promise<void> {
+  const path = `trips/${record.id}`;
+  try {
+    await setDoc(doc(db, 'trips', record.id), stripUndefined(record));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function upsertComplianceAlert(
+  alert: ComplianceAlertRecord,
+  existsAlready: boolean
+): Promise<void> {
+  const path = `complianceAlerts/${alert.id}`;
+  try {
+    if (existsAlready) {
+      await updateDoc(
+        doc(db, 'complianceAlerts', alert.id),
+        stripUndefined({
+          status: alert.status,
+          expiryDate: alert.expiryDate,
+          daysRemaining: alert.daysRemaining,
+          tier: alert.tier,
+          whatsappAlertCard: alert.whatsappAlertCard,
+        })
+      );
+    } else {
+      await setDoc(doc(db, 'complianceAlerts', alert.id), stripUndefined(alert));
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existsAlready ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+

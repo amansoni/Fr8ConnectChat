@@ -130,6 +130,42 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "ownerId", "actionType", "sourceEntityId", "summary", "payload", "createdAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Email-addressed invitation granting a verified Google user a scoped role in an owner's dispatch workspace",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["DISPATCHER", "COMPLIANCE_OFFICER", "FINANCE_CLERK", "VIEWER"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACTIVE", "REVOKED"] },
+        "invitedByEmail": { "type": "string", "maxLength": 200 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "workspaceName", "email", "displayName", "role", "status", "invitedByEmail", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Active RBAC membership binding a verified user UID to a dispatch workspace ownerId",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["DISPATCHER", "COMPLIANCE_OFFICER", "FINANCE_CLERK", "VIEWER"] },
+        "inviteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "joinedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "memberUid", "workspaceName", "email", "displayName", "role", "inviteId", "joinedAt"]
     }
   },
   "firestore": {
@@ -139,27 +175,35 @@
     },
     "/vehicles/{vehicleId}": {
       "schema": { "$ref": "#/entities/Vehicle" },
-      "description": "Fleet vehicles isolated per ownerId"
+      "description": "Fleet vehicles scoped to workspace ownerId and shared with workspaceMembers"
     },
     "/drivers/{driverId}": {
       "schema": { "$ref": "#/entities/Driver" },
-      "description": "Fleet drivers isolated per ownerId"
+      "description": "Fleet drivers scoped to workspace ownerId and shared with workspaceMembers"
     },
     "/trips/{tripId}": {
       "schema": { "$ref": "#/entities/Trip" },
-      "description": "Cross-border trips isolated per ownerId"
+      "description": "Cross-border trips scoped to workspace ownerId and shared with workspaceMembers"
     },
     "/documents/{docId}": {
       "schema": { "$ref": "#/entities/ExtractedDocument" },
-      "description": "Extracted OCR metadata and WhatsApp confirmation cards isolated per ownerId"
+      "description": "Extracted OCR metadata and WhatsApp confirmation cards scoped to workspace ownerId"
     },
     "/complianceAlerts/{alertId}": {
       "schema": { "$ref": "#/entities/ComplianceAlert" },
-      "description": "Tiered compliance alerts isolated per ownerId"
+      "description": "Tiered compliance alerts scoped to workspace ownerId"
     },
     "/actionLogs/{logId}": {
       "schema": { "$ref": "#/entities/ActionLog" },
-      "description": "Append-only structured JSON action audit log isolated per ownerId"
+      "description": "Append-only structured JSON action audit log scoped to workspace ownerId"
+    },
+    "/teamInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Pending and accepted team invitations managed by workspace ownerId"
+    },
+    "/workspaceMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Active RBAC memberships keyed by ownerId_memberUid"
     }
   }
 }
