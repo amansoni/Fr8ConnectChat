@@ -18,6 +18,7 @@ import { CorridorAnalyticsCard } from './CorridorAnalyticsCard.tsx';
 import { StandingTimeCalculatorCard } from './StandingTimeCalculatorCard.tsx';
 import { FuelAnomalyCard } from './FuelAnomalyCard.tsx';
 import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
+import type { WaybillModalState } from './WaybillExportModal.tsx';
 
 interface OverviewViewProps {
   ownerId: string;
@@ -30,6 +31,7 @@ interface OverviewViewProps {
   onNavigate: (tab: 'intake' | 'compliance' | 'map' | 'logs', entityId?: string) => void;
   onLogAppended: (log: ActionLogRecord) => void;
   onOpenFleetModal: (modal: FleetEntityModalState) => void;
+  onExportWaybill?: (modal: WaybillModalState) => void;
   onSeedSample?: () => void;
   seeding?: boolean;
   canCreateTrip?: boolean;
@@ -50,6 +52,7 @@ export function OverviewView({
   onNavigate,
   onLogAppended,
   onOpenFleetModal,
+  onExportWaybill,
   onSeedSample,
   seeding,
   canCreateTrip = true,
@@ -293,10 +296,19 @@ export function OverviewView({
                             Edit
                           </button>
                         )}
+                        {onExportWaybill && (
+                          <button
+                            type="button"
+                            onClick={() => onExportWaybill({ tripId: trip.id })}
+                            className="text-brand hover:underline"
+                          >
+                            Waybill
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onNavigate('intake', trip.id)}
-                          className="text-brand hover:underline"
+                          className="text-ink-muted hover:text-ink"
                         >
                           Slips
                         </button>

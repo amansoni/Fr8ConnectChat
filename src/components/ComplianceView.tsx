@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addDays, format } from 'date-fns';
-import { ShieldAlert, ShieldCheck, Check, Copy } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Check, Copy, FileDown } from 'lucide-react';
 import {
   BORDER_POST_COORDS,
   type ActionLogRecord,
@@ -21,6 +21,7 @@ import {
   updateVehicleRecord,
 } from '../lib/fleetStore.ts';
 import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
+import type { WaybillModalState } from './WaybillExportModal.tsx';
 import { FleetRecordsSection } from './FleetRecordsSection.tsx';
 
 interface ComplianceViewProps {
@@ -35,6 +36,7 @@ interface ComplianceViewProps {
   onAlertsChanged: (next: ComplianceAlertRecord[]) => void;
   onLogAppended: (log: ActionLogRecord) => void;
   onOpenFleetModal: (modal: FleetEntityModalState) => void;
+  onExportWaybill?: (modal: WaybillModalState) => void;
   canCreateTrip?: boolean;
   canEditTrip?: boolean;
   canManageVehiclesDrivers?: boolean;
@@ -55,6 +57,7 @@ export function ComplianceView({
   onAlertsChanged,
   onLogAppended,
   onOpenFleetModal,
+  onExportWaybill,
   canCreateTrip = true,
   canEditTrip = true,
   canManageVehiclesDrivers = true,
@@ -429,6 +432,28 @@ export function ComplianceView({
                     Read-only view — only Owners, Dispatchers, and Compliance Officers can modify pre-clearance status.
                   </p>
                 )}
+                {onExportWaybill && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onExportWaybill({
+                        tripId: selectedTrip.id,
+                        overrides: {
+                          borderPost,
+                          bursStatus,
+                          bursReference: bursRef,
+                          sad500Ref,
+                          rfmRef,
+                          sadcOriginCertRef: originCertRef,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-brand border border-brand/30 bg-brand-soft/50 hover:bg-brand-soft rounded-md transition-colors whitespace-nowrap"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span>Export Waybill PDF</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -484,6 +509,7 @@ export function ComplianceView({
         vehicles={vehicles}
         drivers={drivers}
         onOpenModal={onOpenFleetModal}
+        onExportWaybill={onExportWaybill}
         canCreateTrip={canCreateTrip}
         canEditTrip={canEditTrip}
         canManageVehiclesDrivers={canManageVehiclesDrivers}

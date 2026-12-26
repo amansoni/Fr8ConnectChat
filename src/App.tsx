@@ -63,6 +63,10 @@ import {
   FleetDirectoryModal,
   type FleetEntityModalState,
 } from './components/FleetDirectoryModal.tsx';
+import {
+  WaybillExportModal,
+  type WaybillModalState,
+} from './components/WaybillExportModal.tsx';
 
 type NavTab = 'overview' | 'intake' | 'compliance' | 'tariffs' | 'map' | 'logs' | 'team';
 
@@ -108,6 +112,7 @@ export default function App() {
   const [complianceAlerts, setComplianceAlerts] = useState<ComplianceAlertRecord[]>([]);
   const [actionLogs, setActionLogs] = useState<ActionLogRecord[]>([]);
   const [fleetModal, setFleetModal] = useState<FleetEntityModalState | null>(null);
+  const [waybillModal, setWaybillModal] = useState<WaybillModalState | null>(null);
 
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>('');
   const [myMemberships, setMyMemberships] = useState<WorkspaceMemberRecord[]>([]);
@@ -816,6 +821,7 @@ export default function App() {
                 onNavigate={handleNavigate}
                 onLogAppended={handleLogAppended}
                 onOpenFleetModal={setFleetModal}
+                onExportWaybill={setWaybillModal}
                 onSeedSample={trips.length === 0 && permissions.isOwner ? handleSeedSample : undefined}
                 seeding={seeding}
                 canCreateTrip={permissions.canCreateTrip}
@@ -848,6 +854,7 @@ export default function App() {
                 onAlertsChanged={setComplianceAlerts}
                 onLogAppended={handleLogAppended}
                 onOpenFleetModal={setFleetModal}
+                onExportWaybill={setWaybillModal}
                 canCreateTrip={permissions.canCreateTrip}
                 canEditTrip={permissions.canEditTrip}
                 canManageVehiclesDrivers={permissions.canManageVehiclesDrivers}
@@ -905,6 +912,20 @@ export default function App() {
           onSaveVehicle={handleSaveVehicle}
           onSaveDriver={handleSaveDriver}
           onSaveTrip={handleSaveTrip}
+        />
+      )}
+
+      {waybillModal && trips.length > 0 && (
+        <WaybillExportModal
+          ownerId={effectiveWorkspaceId}
+          modal={waybillModal}
+          trips={trips}
+          vehicles={vehicles}
+          drivers={drivers}
+          documents={documents}
+          canLogActions={permissions.canLogActions}
+          onClose={() => setWaybillModal(null)}
+          onLogAppended={handleLogAppended}
         />
       )}
     </div>

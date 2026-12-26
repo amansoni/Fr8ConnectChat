@@ -249,7 +249,8 @@ export type ActionEventType =
   | 'TEAM_INVITE_ACCEPTED'
   | 'TEAM_MEMBER_UPDATED'
   | 'TEAM_MEMBER_REMOVED'
-  | 'TARIFF_QUOTE_SAVED';
+  | 'TARIFF_QUOTE_SAVED'
+  | 'WAYBILL_EXPORTED';
 
 export type TeamRole =
   | 'DISPATCHER'

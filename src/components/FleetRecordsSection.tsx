@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { FileDown, Pencil, Plus } from 'lucide-react';
 import type {
   DriverRecord,
   TripRecord,
   VehicleRecord,
 } from '../../shared/types.ts';
 import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
+import type { WaybillModalState } from './WaybillExportModal.tsx';
 
 type DirectoryTab = 'TRIPS' | 'VEHICLES' | 'DRIVERS';
 
@@ -14,6 +15,7 @@ interface FleetRecordsSectionProps {
   vehicles: VehicleRecord[];
   drivers: DriverRecord[];
   onOpenModal: (modal: FleetEntityModalState) => void;
+  onExportWaybill?: (modal: WaybillModalState) => void;
   canCreateTrip?: boolean;
   canEditTrip?: boolean;
   canManageVehiclesDrivers?: boolean;
@@ -24,6 +26,7 @@ export function FleetRecordsSection({
   vehicles,
   drivers,
   onOpenModal,
+  onExportWaybill,
   canCreateTrip = true,
   canEditTrip = true,
   canManageVehiclesDrivers = true,
@@ -100,7 +103,7 @@ export function FleetRecordsSection({
                 <th className="py-2.5 px-4">Route &amp; Border</th>
                 <th className="py-2.5 px-4">Status</th>
                 <th className="py-2.5 px-4 text-right">Distance</th>
-                <th className="py-2.5 px-4 text-right">Edit</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-hairline text-[13px]">
@@ -136,16 +139,28 @@ export function FleetRecordsSection({
                         {trip.routeDistanceKm} km
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        {canEditTrip && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenModal({ kind: 'TRIP', existing: trip })}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit</span>
-                          </button>
-                        )}
+                        <div className="inline-flex items-center gap-3">
+                          {onExportWaybill && (
+                            <button
+                              type="button"
+                              onClick={() => onExportWaybill({ tripId: trip.id })}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                            >
+                              <FileDown className="w-3 h-3" />
+                              <span>Waybill</span>
+                            </button>
+                          )}
+                          {canEditTrip && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenModal({ kind: 'TRIP', existing: trip })}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
