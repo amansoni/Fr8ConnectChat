@@ -40,36 +40,39 @@ const CORRIDOR_COLORS: Record<CorridorId, string> = {
   beitbridge: '#DC2626',
   groblersbrug: '#1E3A5F',
   lebombo: '#D97706',
+  chirundu: '#0D9488',
+  trans_kalahari: '#2563EB',
+  kasumbalesa: '#7C3AED',
+  forbes: '#059669',
 };
 
 const SLA_DELAY_HRS = 4;
 
-const DELAY_TREND_SERIES: Record<
-  CorridorTimeRange,
-  Array<{ label: string; beitbridge: number; groblersbrug: number; lebombo: number }>
-> = {
+type TrendRow = { label: string } & Record<CorridorId, number>;
+
+const DELAY_TREND_SERIES: Record<CorridorTimeRange, TrendRow[]> = {
   '24h': [
-    { label: '00:00', beitbridge: 6.2, groblersbrug: 1.9, lebombo: 4.1 },
-    { label: '04:00', beitbridge: 7.4, groblersbrug: 2.4, lebombo: 5.2 },
-    { label: '08:00', beitbridge: 10.6, groblersbrug: 3.8, lebombo: 7.6 },
-    { label: '12:00', beitbridge: 11.8, groblersbrug: 4.1, lebombo: 8.0 },
-    { label: '16:00', beitbridge: 10.1, groblersbrug: 3.4, lebombo: 6.7 },
-    { label: '20:00', beitbridge: 8.9, groblersbrug: 2.8, lebombo: 5.8 },
+    { label: '00:00', beitbridge: 6.2, groblersbrug: 1.9, lebombo: 4.1, chirundu: 3.1, trans_kalahari: 1.8, kasumbalesa: 15.2, forbes: 4.2 },
+    { label: '04:00', beitbridge: 7.4, groblersbrug: 2.4, lebombo: 5.2, chirundu: 3.8, trans_kalahari: 2.0, kasumbalesa: 17.6, forbes: 4.8 },
+    { label: '08:00', beitbridge: 10.6, groblersbrug: 3.8, lebombo: 7.6, chirundu: 5.1, trans_kalahari: 2.8, kasumbalesa: 21.4, forbes: 6.6 },
+    { label: '12:00', beitbridge: 11.8, groblersbrug: 4.1, lebombo: 8.0, chirundu: 5.4, trans_kalahari: 3.0, kasumbalesa: 22.8, forbes: 7.1 },
+    { label: '16:00', beitbridge: 10.1, groblersbrug: 3.4, lebombo: 6.7, chirundu: 4.6, trans_kalahari: 2.5, kasumbalesa: 20.5, forbes: 5.9 },
+    { label: '20:00', beitbridge: 8.9, groblersbrug: 2.8, lebombo: 5.8, chirundu: 3.9, trans_kalahari: 2.1, kasumbalesa: 18.4, forbes: 5.1 },
   ],
   '7d': [
-    { label: 'Mon', beitbridge: 7.1, groblersbrug: 2.3, lebombo: 4.6 },
-    { label: 'Tue', beitbridge: 8.4, groblersbrug: 2.7, lebombo: 5.1 },
-    { label: 'Wed', beitbridge: 9.6, groblersbrug: 3.2, lebombo: 6.4 },
-    { label: 'Thu', beitbridge: 10.2, groblersbrug: 3.4, lebombo: 6.8 },
-    { label: 'Fri', beitbridge: 9.1, groblersbrug: 3.1, lebombo: 5.9 },
-    { label: 'Sat', beitbridge: 6.8, groblersbrug: 2.5, lebombo: 4.7 },
-    { label: 'Sun', beitbridge: 6.2, groblersbrug: 2.2, lebombo: 4.3 },
+    { label: 'Mon', beitbridge: 7.1, groblersbrug: 2.3, lebombo: 4.6, chirundu: 3.4, trans_kalahari: 1.9, kasumbalesa: 14.8, forbes: 4.5 },
+    { label: 'Tue', beitbridge: 8.4, groblersbrug: 2.7, lebombo: 5.1, chirundu: 3.9, trans_kalahari: 2.1, kasumbalesa: 16.5, forbes: 4.9 },
+    { label: 'Wed', beitbridge: 9.6, groblersbrug: 3.2, lebombo: 6.4, chirundu: 4.4, trans_kalahari: 2.4, kasumbalesa: 18.9, forbes: 5.7 },
+    { label: 'Thu', beitbridge: 10.2, groblersbrug: 3.4, lebombo: 6.8, chirundu: 4.7, trans_kalahari: 2.6, kasumbalesa: 19.6, forbes: 6.1 },
+    { label: 'Fri', beitbridge: 9.1, groblersbrug: 3.1, lebombo: 5.9, chirundu: 4.2, trans_kalahari: 2.3, kasumbalesa: 18.2, forbes: 5.6 },
+    { label: 'Sat', beitbridge: 6.8, groblersbrug: 2.5, lebombo: 4.7, chirundu: 3.6, trans_kalahari: 1.9, kasumbalesa: 16.1, forbes: 4.7 },
+    { label: 'Sun', beitbridge: 6.2, groblersbrug: 2.2, lebombo: 4.3, chirundu: 3.2, trans_kalahari: 1.7, kasumbalesa: 15.0, forbes: 4.2 },
   ],
   '30d': [
-    { label: 'Wk 1', beitbridge: 7.9, groblersbrug: 3.2, lebombo: 4.8 },
-    { label: 'Wk 2', beitbridge: 8.6, groblersbrug: 3.1, lebombo: 5.3 },
-    { label: 'Wk 3', beitbridge: 7.1, groblersbrug: 2.9, lebombo: 4.9 },
-    { label: 'Wk 4', beitbridge: 6.8, groblersbrug: 2.7, lebombo: 5.4 },
+    { label: 'Wk 1', beitbridge: 7.9, groblersbrug: 3.2, lebombo: 4.8, chirundu: 4.0, trans_kalahari: 2.2, kasumbalesa: 15.6, forbes: 4.7 },
+    { label: 'Wk 2', beitbridge: 8.6, groblersbrug: 3.1, lebombo: 5.3, chirundu: 4.3, trans_kalahari: 2.4, kasumbalesa: 17.8, forbes: 5.1 },
+    { label: 'Wk 3', beitbridge: 7.1, groblersbrug: 2.9, lebombo: 4.9, chirundu: 3.8, trans_kalahari: 2.1, kasumbalesa: 16.2, forbes: 4.8 },
+    { label: 'Wk 4', beitbridge: 6.8, groblersbrug: 2.7, lebombo: 5.4, chirundu: 4.1, trans_kalahari: 2.3, kasumbalesa: 16.9, forbes: 5.0 },
   ],
 };
 
@@ -439,7 +442,7 @@ export function CorridorAnalyticsCard({
         <div>
           <h2 className="text-base font-semibold text-ink">Corridor Transit &amp; Border Delays</h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Live Google Maps approach congestion and logged border check-in dwell times across Beitbridge, Groblersbrug, and Lebombo
+            Live Google Maps approach congestion and logged dwell times across Beitbridge, Groblersbrug, Lebombo, Chirundu, Trans-Kalahari, Kasumbalesa, and Forbes
           </p>
         </div>
 
@@ -714,33 +717,18 @@ export function CorridorAnalyticsCard({
                   }}
                 />
                 <Tooltip content={<ChartTooltip mode="trend" />} />
-                <Line
-                  type="monotone"
-                  dataKey="beitbridge"
-                  name="Beitbridge"
-                  stroke="#DC2626"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: '#DC2626' }}
-                  activeDot={{ r: 5 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="lebombo"
-                  name="Lebombo"
-                  stroke="#D97706"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: '#D97706' }}
-                  activeDot={{ r: 5 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="groblersbrug"
-                  name="Groblersbrug"
-                  stroke="#1E3A5F"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: '#1E3A5F' }}
-                  activeDot={{ r: 5 }}
-                />
+                {CORRIDOR_APPROACH_SEGMENTS.map((seg) => (
+                  <Line
+                    key={seg.id}
+                    type="monotone"
+                    dataKey={seg.id}
+                    name={seg.name}
+                    stroke={CORRIDOR_COLORS[seg.id]}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                  />
+                ))}
               </LineChart>
             )}
           </ResponsiveContainer>
@@ -748,9 +736,9 @@ export function CorridorAnalyticsCard({
       </div>
 
       {/* Corridor summary footer strip */}
-      <div className="border-t border-border-hairline grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border-hairline bg-canvas/50">
+      <div className="border-t border-border-hairline grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-y sm:divide-y-0 sm:gap-px bg-border-hairline">
         {corridorStats.map((s) => (
-          <div key={s.id} className="px-5 py-3.5 flex flex-col gap-1">
+          <div key={s.id} className="px-5 py-3.5 bg-canvas/95 flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-[13px] font-semibold text-ink">{s.name}</span>

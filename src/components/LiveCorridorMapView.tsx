@@ -495,7 +495,15 @@ export function LiveCorridorMapView({
                   title={BORDER_POST_COORDS[bp].label}
                 >
                   <div className="px-2 py-1 bg-white border border-slate-300 rounded shadow-xs text-[10px] font-semibold text-slate-800 whitespace-nowrap">
-                    {bp === "Groblersbrug/Martin's Drift" ? 'Groblersbrug' : bp}
+                    {bp === "Groblersbrug/Martin's Drift"
+                      ? 'Groblersbrug'
+                      : bp === 'Lebombo/Ressano Garcia'
+                        ? 'Lebombo'
+                        : bp === 'Chirundu One-Stop'
+                          ? 'Chirundu'
+                          : bp === 'Forbes/Machipanda'
+                            ? 'Forbes'
+                            : bp}
                   </div>
                 </AdvancedMarker>
               ))}

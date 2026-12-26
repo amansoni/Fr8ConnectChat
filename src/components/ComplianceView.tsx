@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { addDays, format } from 'date-fns';
 import { ShieldAlert, ShieldCheck, Check, Copy } from 'lucide-react';
-import type {
-  ActionLogRecord,
-  BorderPost,
-  BursStatus,
-  ComplianceAlertRecord,
-  DriverRecord,
-  TripRecord,
-  VehicleRecord,
-  WhatsAppInteractiveMessagePayload,
+import {
+  BORDER_POST_COORDS,
+  type ActionLogRecord,
+  type BorderPost,
+  type BursStatus,
+  type ComplianceAlertRecord,
+  type DriverRecord,
+  type TripRecord,
+  type VehicleRecord,
+  type WhatsAppInteractiveMessagePayload,
 } from '../../shared/types.ts';
 import { daysUntil, evaluatePreClearance } from '../lib/compliance.ts';
 import {
@@ -338,9 +339,11 @@ export function ComplianceView({
                   onChange={(e) => setBorderPost(e.target.value as BorderPost)}
                   className="w-full px-3 py-2 text-sm border border-border-hairline rounded-md bg-surface text-ink"
                 >
-                  <option value="Groblersbrug/Martin's Drift">Groblersbrug / Martin&apos;s Drift</option>
-                  <option value="Beitbridge">Beitbridge</option>
-                  <option value="Kazungula">Kazungula</option>
+                  {(Object.keys(BORDER_POST_COORDS) as BorderPost[]).map((bp) => (
+                    <option key={bp} value={bp}>
+                      {BORDER_POST_COORDS[bp].label}
+                    </option>
+                  ))}
                 </select>
               </label>
 

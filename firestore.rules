@@ -137,7 +137,16 @@ service cloud.firestore {
         && isStrLen(data.origin, 1, 120)
         && data.originLat is number
         && data.originLng is number
-        && data.borderPost in ["Groblersbrug/Martin's Drift", 'Beitbridge', 'Kazungula']
+        && data.borderPost in [
+          "Groblersbrug/Martin's Drift",
+          'Beitbridge',
+          'Kazungula',
+          'Lebombo/Ressano Garcia',
+          'Chirundu One-Stop',
+          'Trans-Kalahari',
+          'Kasumbalesa',
+          'Forbes/Machipanda'
+        ]
         && isStrLen(data.destination, 1, 120)
         && data.destinationLat is number
         && data.destinationLng is number

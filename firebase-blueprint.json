@@ -62,7 +62,7 @@
         "origin": { "type": "string", "maxLength": 120 },
         "originLat": { "type": "number" },
         "originLng": { "type": "number" },
-        "borderPost": { "type": "string", "enum": ["Groblersbrug/Martin's Drift", "Beitbridge", "Kazungula"] },
+        "borderPost": { "type": "string", "enum": ["Groblersbrug/Martin's Drift", "Beitbridge", "Kazungula", "Lebombo/Ressano Garcia", "Chirundu One-Stop", "Trans-Kalahari", "Kasumbalesa", "Forbes/Machipanda"] },
         "destination": { "type": "string", "maxLength": 120 },
         "destinationLat": { "type": "number" },
         "destinationLng": { "type": "number" },

@@ -3,7 +3,12 @@ export type DocumentType = 'POD' | 'WEIGHBRIDGE_SLIP' | 'DIESEL_DOCKET';
 export type BorderPost =
   | "Groblersbrug/Martin's Drift"
   | 'Beitbridge'
-  | 'Kazungula';
+  | 'Kazungula'
+  | 'Lebombo/Ressano Garcia'
+  | 'Chirundu One-Stop'
+  | 'Trans-Kalahari'
+  | 'Kasumbalesa'
+  | 'Forbes/Machipanda';
 
 export type BursStatus = 'PENDING' | 'PROCEED_TO_BORDER' | 'HOLD';
 
@@ -311,6 +316,36 @@ export const BORDER_POST_COORDS: Record<
     label: 'Kazungula One-Stop (BW–ZM)',
     authority: 'BURS / ZRA',
   },
+  'Lebombo/Ressano Garcia': {
+    lat: -25.4426,
+    lng: 31.9885,
+    label: 'Lebombo / Ressano Garcia (N4, ZA–MZ)',
+    authority: 'BMA / SARS / AT',
+  },
+  'Chirundu One-Stop': {
+    lat: -16.0358,
+    lng: 28.8506,
+    label: 'Chirundu One-Stop (ZW–ZM)',
+    authority: 'ZIMRA / ZRA',
+  },
+  'Trans-Kalahari': {
+    lat: -22.2756,
+    lng: 20.0028,
+    label: 'Trans-Kalahari · Buitepos / Mamuno (NA–BW)',
+    authority: 'NamRA / BURS',
+  },
+  Kasumbalesa: {
+    lat: -12.2633,
+    lng: 27.8017,
+    label: 'Kasumbalesa (ZM–DRC)',
+    authority: 'ZRA / DGDA',
+  },
+  'Forbes/Machipanda': {
+    lat: -18.9722,
+    lng: 32.7356,
+    label: 'Forbes / Machipanda (ZW–MZ)',
+    authority: 'ZIMRA / AT',
+  },
 };
 
 export const SADC_HUB_COORDS: Record<string, { lat: number; lng: number }> = {
@@ -322,4 +357,10 @@ export const SADC_HUB_COORDS: Record<string, { lat: number; lng: number }> = {
   'Harare Msasa Hub': { lat: -17.8384, lng: 31.1132 },
   'Lusaka Industrial South': { lat: -15.4367, lng: 28.2683 },
   'Durban Bayhead Terminal': { lat: -29.8781, lng: 31.0155 },
+  'Maputo Port Terminal': { lat: -25.9718, lng: 32.5625 },
+  'Beira Corridor Port': { lat: -19.8390, lng: 34.8321 },
+  'Walvis Bay Port': { lat: -22.9486, lng: 14.4996 },
+  'Windhoek Freight Hub': { lat: -22.5609, lng: 17.0658 },
+  'Ndola Copperbelt Yard': { lat: -12.9587, lng: 28.6366 },
+  'Lubumbashi Copper Depot': { lat: -11.6876, lng: 27.5026 },
 };

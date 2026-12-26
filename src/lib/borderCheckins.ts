@@ -1,6 +1,23 @@
 import type { ActionLogRecord, TripRecord } from '../../shared/types.ts';
 
-export type CorridorId = 'beitbridge' | 'groblersbrug' | 'lebombo';
+export type CorridorId =
+  | 'beitbridge'
+  | 'groblersbrug'
+  | 'lebombo'
+  | 'chirundu'
+  | 'trans_kalahari'
+  | 'kasumbalesa'
+  | 'forbes';
+
+export const ALL_CORRIDOR_IDS: CorridorId[] = [
+  'beitbridge',
+  'groblersbrug',
+  'lebombo',
+  'chirundu',
+  'trans_kalahari',
+  'kasumbalesa',
+  'forbes',
+];
 
 export interface CorridorTrafficSnapshot {
   corridorId: CorridorId;
@@ -56,11 +73,54 @@ export const CORRIDOR_APPROACH_SEGMENTS: CorridorApproachSegment[] = [
     route: 'N4 · ZA–MZ',
     originAddress: 'Komatipoort, South Africa',
     destinationAddress: 'Lebombo Border Post, South Africa',
-    matchTrip: (t) => t.borderPost.toLowerCase().includes('lebombo'),
+    matchTrip: (t) =>
+      t.borderPost === 'Lebombo/Ressano Garcia' ||
+      t.borderPost.toLowerCase().includes('lebombo'),
+  },
+  {
+    id: 'chirundu',
+    name: 'Chirundu',
+    route: 'One-Stop · ZW–ZM',
+    originAddress: 'Makuti, Zimbabwe',
+    destinationAddress: 'Chirundu Border Post, Zimbabwe',
+    matchTrip: (t) =>
+      t.borderPost === 'Chirundu One-Stop' ||
+      t.borderPost.toLowerCase().includes('chirundu'),
+  },
+  {
+    id: 'trans_kalahari',
+    name: 'Trans-Kalahari',
+    route: 'A2/B6 · NA–BW',
+    originAddress: 'Gobabis, Namibia',
+    destinationAddress: 'Buitepos Border Post, Namibia',
+    matchTrip: (t) =>
+      t.borderPost === 'Trans-Kalahari' ||
+      t.borderPost.toLowerCase().includes('kalahari'),
+  },
+  {
+    id: 'kasumbalesa',
+    name: 'Kasumbalesa',
+    route: 'T3 · ZM–DRC',
+    originAddress: 'Chingola, Zambia',
+    destinationAddress: 'Kasumbalesa Border Post, Zambia',
+    matchTrip: (t) =>
+      t.borderPost === 'Kasumbalesa' ||
+      t.borderPost.toLowerCase().includes('kasumbalesa'),
+  },
+  {
+    id: 'forbes',
+    name: 'Forbes',
+    route: 'EN6 · ZW–MZ',
+    originAddress: 'Mutare, Zimbabwe',
+    destinationAddress: 'Forbes Border Post, Zimbabwe',
+    matchTrip: (t) =>
+      t.borderPost === 'Forbes/Machipanda' ||
+      t.borderPost.toLowerCase().includes('forbes') ||
+      t.borderPost.toLowerCase().includes('machipanda'),
   },
 ];
 
-const TRAFFIC_CACHE_KEY = 'kd_corridor_traffic_v1';
+const TRAFFIC_CACHE_KEY = 'kd_corridor_traffic_v2';
 const TRAFFIC_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 export function readTrafficCache(): Partial<Record<CorridorId, CorridorTrafficSnapshot>> {
@@ -93,7 +153,7 @@ export function writeTrafficCache(
 }
 
 function isCorridorId(val: unknown): val is CorridorId {
-  return val === 'beitbridge' || val === 'groblersbrug' || val === 'lebombo';
+  return typeof val === 'string' && ALL_CORRIDOR_IDS.includes(val as CorridorId);
 }
 
 export function computeBorderDwellByCorridor(
@@ -108,11 +168,10 @@ export function computeBorderDwellByCorridor(
     latestEventAt: null,
   });
 
-  const result: Record<CorridorId, CorridorDwellSummary> = {
-    beitbridge: empty(),
-    groblersbrug: empty(),
-    lebombo: empty(),
-  };
+  const result = ALL_CORRIDOR_IDS.reduce((acc, id) => {
+    acc[id] = empty();
+    return acc;
+  }, {} as Record<CorridorId, CorridorDwellSummary>);
 
   const cutoff = Date.now() - rangeMs;
 
@@ -138,11 +197,10 @@ export function computeBorderDwellByCorridor(
 
   // Pair ARRIVED -> CLEARED chronologically per corridor + tripKey
   const openArrivals = new Map<string, number[]>();
-  const dwellHrsByCorridor: Record<CorridorId, Array<{ hrs: number; clearedAt: number }>> = {
-    beitbridge: [],
-    groblersbrug: [],
-    lebombo: [],
-  };
+  const dwellHrsByCorridor = ALL_CORRIDOR_IDS.reduce((acc, id) => {
+    acc[id] = [];
+    return acc;
+  }, {} as Record<CorridorId, Array<{ hrs: number; clearedAt: number }>>);
 
   for (const ev of events) {
     const cid = ev.corridorId!;
@@ -173,11 +231,13 @@ export function computeBorderDwellByCorridor(
   // Count open arrivals still waiting in queue
   for (const [bucketKey, list] of openArrivals.entries()) {
     const cid = bucketKey.split(':')[0] as CorridorId;
-    result[cid].inQueueCount += list.length;
+    if (result[cid]) {
+      result[cid].inQueueCount += list.length;
+    }
   }
 
   // Summarize completed dwell durations within selected range
-  (['beitbridge', 'groblersbrug', 'lebombo'] as CorridorId[]).forEach((cid) => {
+  ALL_CORRIDOR_IDS.forEach((cid) => {
     const all = dwellHrsByCorridor[cid];
     const inRange = all.filter((item) => item.clearedAt >= cutoff);
     const chosen = inRange.length > 0 ? inRange : all;
@@ -213,5 +273,24 @@ export const BASELINE_BY_RANGE: Record<
     '7d': { transitHrs: 7.0, borderDelayHrs: 5.4 },
     '30d': { transitHrs: 7.1, borderDelayHrs: 5.1 },
   },
+  chirundu: {
+    '24h': { transitHrs: 6.1, borderDelayHrs: 4.5 },
+    '7d': { transitHrs: 5.9, borderDelayHrs: 3.9 },
+    '30d': { transitHrs: 6.0, borderDelayHrs: 4.1 },
+  },
+  trans_kalahari: {
+    '24h': { transitHrs: 17.6, borderDelayHrs: 2.4 },
+    '7d': { transitHrs: 17.2, borderDelayHrs: 2.1 },
+    '30d': { transitHrs: 17.4, borderDelayHrs: 2.3 },
+  },
+  kasumbalesa: {
+    '24h': { transitHrs: 9.2, borderDelayHrs: 19.5 },
+    '7d': { transitHrs: 8.9, borderDelayHrs: 17.2 },
+    '30d': { transitHrs: 9.0, borderDelayHrs: 16.4 },
+  },
+  forbes: {
+    '24h': { transitHrs: 8.0, borderDelayHrs: 5.8 },
+    '7d': { transitHrs: 7.8, borderDelayHrs: 5.2 },
+    '30d': { transitHrs: 7.9, borderDelayHrs: 4.9 },
+  },
 };
-
