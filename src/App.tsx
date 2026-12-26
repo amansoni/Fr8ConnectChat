@@ -12,6 +12,7 @@ import {
   MapPin,
   FileJson2,
   Users,
+  Scale,
   LogOut,
   Upload,
 } from 'lucide-react';
@@ -57,17 +58,19 @@ import { ComplianceView } from './components/ComplianceView.tsx';
 import { LiveCorridorMapView } from './components/LiveCorridorMapView.tsx';
 import { ActionLogView } from './components/ActionLogView.tsx';
 import { TeamAccessView } from './components/TeamAccessView.tsx';
+import { TariffCalculatorView } from './components/TariffCalculatorView.tsx';
 import {
   FleetDirectoryModal,
   type FleetEntityModalState,
 } from './components/FleetDirectoryModal.tsx';
 
-type NavTab = 'overview' | 'intake' | 'compliance' | 'map' | 'logs' | 'team';
+type NavTab = 'overview' | 'intake' | 'compliance' | 'tariffs' | 'map' | 'logs' | 'team';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'intake', label: 'WhatsApp Intake', icon: MessageSquareText },
   { id: 'compliance', label: 'Compliance Gate', icon: ShieldCheck },
+  { id: 'tariffs', label: 'Tariffs & Fees', icon: Scale },
   { id: 'map', label: 'Live Corridor Map', icon: MapPin },
   { id: 'logs', label: 'JSON Action Log', icon: FileJson2 },
   { id: 'team', label: 'Team Access', icon: Users },
@@ -77,6 +80,7 @@ const TAB_TITLE: Record<NavTab, string> = {
   overview: 'Fleet Overview',
   intake: 'WhatsApp Intake & 1-Tap Cards',
   compliance: 'Compliance & BURS Pre-Clearance',
+  tariffs: 'Tariff & Clearing Fee Calculator',
   map: 'Live Corridor Map',
   logs: 'JSON Action Log',
   team: 'Multi-Role Team Access',
@@ -848,6 +852,13 @@ export default function App() {
                 canEditTrip={permissions.canEditTrip}
                 canManageVehiclesDrivers={permissions.canManageVehiclesDrivers}
                 canManageCompliance={permissions.canManageCompliance}
+              />
+            ) : activeTab === 'tariffs' ? (
+              <TariffCalculatorView
+                ownerId={effectiveWorkspaceId}
+                trips={trips}
+                onLogAppended={handleLogAppended}
+                canLogActions={permissions.canLogActions}
               />
             ) : activeTab === 'map' ? (
               <LiveCorridorMapView
