@@ -1,0 +1,6 @@
+{
+  "name": "Kalahari Dispatch",
+  "description": "SADC cross-border freight WhatsApp operations portal with AI document extraction, 1-tap confirmation cards, compliance gates, and live Google Maps corridor routing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

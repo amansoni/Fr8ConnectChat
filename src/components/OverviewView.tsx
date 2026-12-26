@@ -1,0 +1,292 @@
+import { ArrowRight } from 'lucide-react';
+import type {
+  ActionLogRecord,
+  ComplianceAlertRecord,
+  DriverRecord,
+  ExtractedDocumentRecord,
+  TripRecord,
+  VehicleRecord,
+} from '../../shared/types.ts';
+import { evaluatePreClearance } from '../lib/compliance.ts';
+
+interface OverviewViewProps {
+  trips: TripRecord[];
+  vehicles: VehicleRecord[];
+  drivers: DriverRecord[];
+  documents: ExtractedDocumentRecord[];
+  complianceAlerts: ComplianceAlertRecord[];
+  actionLogs: ActionLogRecord[];
+  onNavigate: (tab: 'intake' | 'compliance' | 'map' | 'logs', entityId?: string) => void;
+  onSeedSample?: () => void;
+  seeding?: boolean;
+}
+
+export function OverviewView({
+  trips,
+  vehicles,
+  drivers,
+  documents,
+  complianceAlerts,
+  actionLogs,
+  onNavigate,
+  onSeedSample,
+  seeding,
+}: OverviewViewProps) {
+  const pendingDocs = documents.filter(
+    (d) => d.billingStage !== 'DISPATCHER_APPROVED_BILLING'
+  ).length;
+  const expiringSoon = complianceAlerts.filter(
+    (a) => a.status !== 'RESOLVED' && (a.tier === 'OVERDUE' || a.tier === '3_DAY' || a.tier === '14_DAY')
+  ).length;
+  const clearedTrips = trips.filter((t) => {
+    const v = vehicles.find((veh) => veh.id === t.vehicleId);
+    const d = drivers.find((drv) => drv.id === t.driverId);
+    return evaluatePreClearance(t, v, d).cleared;
+  }).length;
+  const activeRigs = vehicles.filter((v) => v.status === 'active').length;
+
+  if (trips.length === 0) {
+    return (
+      <div className="bg-surface border border-border-hairline rounded-lg p-10 text-center max-w-xl mx-auto mt-10">
+        <h2 className="text-xl font-semibold text-ink">No fleet records yet</h2>
+        <p className="mt-2 text-sm text-ink-muted leading-relaxed">
+          Load a sample SADC cross-border fleet operating across Groblersbrug/Martin&apos;s Drift, Beitbridge, and Gaborone to explore WhatsApp 1-tap confirmation cards, compliance gates, and live Google Maps routing.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {onSeedSample && (
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={onSeedSample}
+              className="px-4 py-2 text-sm font-medium text-white bg-brand hover:bg-brand-hover disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
+            >
+              {seeding ? 'Loading Sample Fleet…' : 'Load Sample SADC Fleet'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('intake')}
+            className="px-4 py-2 text-sm font-medium text-ink border border-border-hairline hover:bg-surface-muted rounded-md transition-colors whitespace-nowrap"
+          >
+            Upload First Slip
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-surface border border-border-hairline rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-border-hairline">
+        <div className="p-5">
+          <p className="text-xs text-ink-muted">Pending 1-Tap Approvals</p>
+          <p className="mt-1.5 text-2xl font-semibold text-ink font-mono tabular-nums">
+            {pendingDocs}
+          </p>
+          <p className="mt-1 text-xs text-ink-subtle">Driver or dispatcher review open</p>
+        </div>
+        <div className="p-5">
+          <p className="text-xs text-ink-muted">Expiring in ≤ 14 Days</p>
+          <p className={`mt-1.5 text-2xl font-semibold font-mono tabular-nums ${expiringSoon > 0 ? 'text-critical' : 'text-nominal'}`}>
+            {expiringSoon}
+          </p>
+          <p className="mt-1 text-xs text-ink-subtle">COF, PrDP, permits, BURS holds</p>
+        </div>
+        <div className="p-5">
+          <p className="text-xs text-ink-muted">Pre-Cleared to Depart</p>
+          <p className="mt-1.5 text-2xl font-semibold text-nominal font-mono tabular-nums">
+            {clearedTrips} / {trips.length}
+          </p>
+          <p className="mt-1 text-xs text-ink-subtle">BURS &amp; statutory docs verified</p>
+        </div>
+        <div className="p-5">
+          <p className="text-xs text-ink-muted">Active Corridor Rigs</p>
+          <p className="mt-1.5 text-2xl font-semibold text-ink font-mono tabular-nums">
+            {activeRigs}
+          </p>
+          <p className="mt-1 text-xs text-ink-subtle">Reporting GPS across SADC</p>
+        </div>
+      </div>
+
+      <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
+        <div className="px-5 py-4 border-b border-border-hairline flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Active Cross-Border Trips</h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Live pre-clearance status and corridor routing across SADC border posts
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('compliance')}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline whitespace-nowrap shrink-0"
+          >
+            <span>Open Compliance Gate</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-border-hairline bg-canvas text-xs text-ink-muted font-medium">
+                <th className="py-2.5 px-4">Trip</th>
+                <th className="py-2.5 px-4">Rig / Driver</th>
+                <th className="py-2.5 px-4">Corridor &amp; Border Post</th>
+                <th className="py-2.5 px-4">BURS / Gate Status</th>
+                <th className="py-2.5 px-4 text-right">Distance</th>
+                <th className="py-2.5 px-4 text-right">ETA</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-hairline text-[13px]">
+              {trips.map((trip) => {
+                const vehicle = vehicles.find((v) => v.id === trip.vehicleId);
+                const driver = drivers.find((d) => d.id === trip.driverId);
+                const gate = evaluatePreClearance(trip, vehicle, driver);
+
+                return (
+                  <tr key={trip.id} className="hover:bg-canvas/70 transition-colors">
+                    <td className="py-3 px-4 font-mono font-medium text-ink whitespace-nowrap">
+                      {trip.tripRef}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-ink">{vehicle?.registration ?? '—'}</div>
+                      <div className="text-xs text-ink-muted">{driver?.fullName ?? '—'}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="text-ink">
+                        {trip.origin} → {trip.destination}
+                      </div>
+                      <div className="text-xs text-ink-muted">{trip.borderPost}</div>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {gate.cleared ? (
+                        <span className="text-xs font-medium text-nominal">
+                          PROCEED TO BORDER
+                        </span>
+                      ) : (
+                        <span className="text-xs font-medium text-critical">
+                          HOLD · {gate.missingItems.length} item(s) missing
+                        </span>
+                      )}
+                      {trip.bursReference && (
+                        <div className="text-[11px] font-mono text-ink-muted mt-0.5">
+                          {trip.bursReference}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-ink whitespace-nowrap">
+                      {trip.routeDistanceKm} km
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-ink-muted whitespace-nowrap">
+                      {trip.etaLabel}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-3 text-xs font-medium">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('intake', trip.id)}
+                          className="text-brand hover:underline"
+                        >
+                          Slips
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('map', trip.id)}
+                          className="text-ink-muted hover:text-ink"
+                        >
+                          Map
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-border-hairline flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-ink">WhatsApp Review Queue</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('intake')}
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              View all
+            </button>
+          </div>
+          <div className="divide-y divide-border-hairline">
+            {documents.slice(0, 4).map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => onNavigate('intake', d.id)}
+                className="w-full px-5 py-3 text-left hover:bg-canvas transition-colors flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-ink truncate">
+                    {d.docType.replace('_', ' ')} · {d.tripRef} ({d.vehicleReg})
+                  </div>
+                  <div className="text-xs text-ink-muted mt-0.5">
+                    {d.driverName} · Avg {Math.round(d.overallConfidence * 100)}% · Min {Math.round(d.lowestConfidence * 100)}%
+                  </div>
+                </div>
+                <span className={`text-xs font-medium whitespace-nowrap shrink-0 ${
+                  d.billingStage === 'DISPATCHER_APPROVED_BILLING'
+                    ? 'text-nominal'
+                    : d.billingStage === 'EXTRACTED' || d.billingStage === 'DRIVER_CONFIRMED'
+                      ? 'text-warning'
+                      : 'text-critical'
+                }`}>
+                  {d.billingStage === 'DISPATCHER_APPROVED_BILLING'
+                    ? 'Approved'
+                    : d.billingStage === 'DRIVER_CONFIRMED'
+                      ? 'Dispatcher Tap'
+                      : d.billingStage === 'EXTRACTED'
+                        ? 'Driver Tap'
+                        : 'Action Req.'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-border-hairline flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-ink">Recent JSON Actions</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('logs')}
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Audit ledger
+            </button>
+          </div>
+          <div className="divide-y divide-border-hairline">
+            {actionLogs.slice(0, 4).map((log) => (
+              <button
+                key={log.id}
+                type="button"
+                onClick={() => onNavigate('logs', log.id)}
+                className="w-full px-5 py-3 text-left hover:bg-canvas transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-medium text-brand">{log.actionType}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-ink-subtle">
+                    {log.createdAt.slice(11, 19)} UTC
+                  </span>
+                </div>
+                <p className="text-xs text-ink-muted mt-1 line-clamp-1">{log.summary}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

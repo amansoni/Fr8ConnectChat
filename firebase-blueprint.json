@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated dispatcher or compliance officer profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "SADC commercial truck / horse-and-trailer record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registration": { "type": "string", "maxLength": 32 },
+        "makeModel": { "type": "string", "maxLength": 120 },
+        "corridor": { "type": "string", "maxLength": 120 },
+        "cofExpiryDate": { "type": "string", "maxLength": 16 },
+        "cbrtaPermitNo": { "type": "string", "maxLength": 64 },
+        "cbrtaExpiryDate": { "type": "string", "maxLength": 16 },
+        "yellowCardExpiryDate": { "type": "string", "maxLength": 16 },
+        "lastGpsLat": { "type": "number" },
+        "lastGpsLng": { "type": "number" },
+        "heading": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "border_hold", "maintenance"] }
+      },
+      "required": ["id", "ownerId", "registration", "makeModel", "corridor", "cofExpiryDate", "cbrtaPermitNo", "cbrtaExpiryDate", "yellowCardExpiryDate", "lastGpsLat", "lastGpsLng", "heading", "status"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Cross-border commercial freight driver record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "pdpExpiryDate": { "type": "string", "maxLength": 16 },
+        "passportExpiryDate": { "type": "string", "maxLength": 16 },
+        "medicalExpiryDate": { "type": "string", "maxLength": 16 },
+        "assignedVehicleId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "ownerId", "fullName", "whatsappNumber", "pdpExpiryDate", "passportExpiryDate", "medicalExpiryDate", "assignedVehicleId"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Active or planned cross-border freight trip",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tripRef": { "type": "string", "maxLength": 64 },
+        "vehicleId": { "type": "string", "maxLength": 128 },
+        "driverId": { "type": "string", "maxLength": 128 },
+        "origin": { "type": "string", "maxLength": 120 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "borderPost": { "type": "string", "enum": ["Groblersbrug/Martin's Drift", "Beitbridge", "Kazungula"] },
+        "destination": { "type": "string", "maxLength": 120 },
+        "destinationLat": { "type": "number" },
+        "destinationLng": { "type": "number" },
+        "cargoSummary": { "type": "string", "maxLength": 200 },
+        "bursStatus": { "type": "string", "enum": ["PENDING", "PROCEED_TO_BORDER", "HOLD"] },
+        "bursReference": { "type": "string", "maxLength": 64 },
+        "sad500Ref": { "type": "string", "maxLength": 64 },
+        "rfmRef": { "type": "string", "maxLength": 64 },
+        "sadcOriginCertRef": { "type": "string", "maxLength": 64 },
+        "dispatchStatus": { "type": "string", "enum": ["PRE_CLEARANCE", "DISPATCHED", "IN_TRANSIT", "DELIVERED"] },
+        "etaLabel": { "type": "string", "maxLength": 64 },
+        "routeDistanceKm": { "type": "number" },
+        "routeDurationMin": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "tripRef", "vehicleId", "driverId", "origin", "originLat", "originLng", "borderPost", "destination", "destinationLat", "destinationLng", "cargoSummary", "bursStatus", "bursReference", "sad500Ref", "rfmRef", "sadcOriginCertRef", "dispatchStatus", "etaLabel", "routeDistanceKm", "routeDurationMin"]
+    },
+    "ExtractedDocument": {
+      "title": "ExtractedDocument",
+      "description": "OCR-extracted freight document metadata and WhatsApp 1-tap cards",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tripId": { "type": "string", "maxLength": 128 },
+        "tripRef": { "type": "string", "maxLength": 64 },
+        "docType": { "type": "string", "enum": ["POD", "WEIGHBRIDGE_SLIP", "DIESEL_DOCKET"] },
+        "billingStage": { "type": "string", "enum": ["EXTRACTED", "DRIVER_CONFIRMED", "DISPATCHER_APPROVED_BILLING", "DISPUTED", "REUPLOAD_REQUESTED", "HOLD_QUERY"] },
+        "overallConfidence": { "type": "number" },
+        "lowestConfidence": { "type": "number" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "tripId", "tripRef", "docType", "billingStage", "overallConfidence", "lowestConfidence", "version", "createdAt", "updatedAt"]
+    },
+    "ComplianceAlert": {
+      "title": "ComplianceAlert",
+      "description": "30/14/3-day cross-border compliance alert record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["VEHICLE", "DRIVER", "TRIP"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityLabel": { "type": "string", "maxLength": 120 },
+        "requirement": { "type": "string", "enum": ["COF", "PDP", "CBRTA_PERMIT", "PASSPORT", "YELLOW_CARD", "BURS_PRE_CLEARANCE"] },
+        "tier": { "type": "string", "enum": ["OVERDUE", "3_DAY", "14_DAY", "30_DAY", "OK"] },
+        "expiryDate": { "type": "string", "maxLength": 16 },
+        "daysRemaining": { "type": "number" },
+        "status": { "type": "string", "enum": ["OPEN", "ACKNOWLEDGED", "RESOLVED"] }
+      },
+      "required": ["id", "ownerId", "entityType", "entityId", "entityLabel", "requirement", "tier", "expiryDate", "daysRemaining", "status"]
+    },
+    "ActionLog": {
+      "title": "ActionLog",
+      "description": "Immutable structured JSON action audit log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "maxLength": 64 },
+        "sourceEntityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "actionType", "sourceEntityId", "summary", "payload", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile owned by userId"
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Fleet vehicles isolated per ownerId"
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Fleet drivers isolated per ownerId"
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Cross-border trips isolated per ownerId"
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/ExtractedDocument" },
+      "description": "Extracted OCR metadata and WhatsApp confirmation cards isolated per ownerId"
+    },
+    "/complianceAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ComplianceAlert" },
+      "description": "Tiered compliance alerts isolated per ownerId"
+    },
+    "/actionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActionLog" },
+      "description": "Append-only structured JSON action audit log isolated per ownerId"
+    }
+  }
+}
