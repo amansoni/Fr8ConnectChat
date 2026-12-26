@@ -713,3 +713,218 @@ export function buildComplianceExpiryCard(params: {
     },
   };
 }
+
+export const WHATSAPP_BUTTON_ACTIONS: Array<{
+  action: WhatsAppButtonAction;
+  label: string;
+  audienceHint: 'DRIVER' | 'DISPATCHER' | 'BOTH';
+}> = [
+  { action: 'CONFIRM_SLIP', label: 'Confirm Slip', audienceHint: 'DRIVER' },
+  { action: 'APPROVE_BILLING', label: 'Approve Billing', audienceHint: 'DISPATCHER' },
+  { action: 'DISPUTE', label: 'Fix / Dispute', audienceHint: 'BOTH' },
+  { action: 'EDIT_FIELDS', label: 'Edit Fields', audienceHint: 'DISPATCHER' },
+  { action: 'RETAKE_PHOTO', label: 'Retake Photo', audienceHint: 'BOTH' },
+  { action: 'HOLD_QUERY', label: 'Hold & Query', audienceHint: 'DISPATCHER' },
+  { action: 'CALL_DISPATCH', label: 'Call Dispatch', audienceHint: 'DRIVER' },
+  { action: 'SEND_NOTE', label: 'Send Note', audienceHint: 'DRIVER' },
+];
+
+export interface MetaValidationIssue {
+  field: string;
+  severity: 'ERROR' | 'WARNING';
+  message: string;
+}
+
+export interface MetaValidationResult {
+  valid: boolean;
+  errors: MetaValidationIssue[];
+  warnings: MetaValidationIssue[];
+  metrics: CardConstraintMetrics;
+}
+
+/**
+ * Validates a Meta WhatsApp Cloud API interactive button message payload
+ * against Cloud API v21.0 limits and Kalahari callback ID parsing rules.
+ */
+export function validateMetaWhatsAppPayload(
+  payload: WhatsAppInteractiveMessagePayload,
+  expectedDocId?: string,
+  expectedVersion?: number
+): MetaValidationResult {
+  const errors: MetaValidationIssue[] = [];
+  const warnings: MetaValidationIssue[] = [];
+  const metrics = computeCardMetrics(payload);
+
+  if (payload.messaging_product !== 'whatsapp') {
+    errors.push({
+      field: 'messaging_product',
+      severity: 'ERROR',
+      message: 'messaging_product must be "whatsapp".',
+    });
+  }
+  if (payload.type !== 'interactive' || payload.interactive?.type !== 'button') {
+    errors.push({
+      field: 'type',
+      severity: 'ERROR',
+      message: 'Message type must be "interactive" with interactive.type "button".',
+    });
+  }
+
+  const phone = (payload.to ?? '').trim();
+  if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
+    errors.push({
+      field: 'to',
+      severity: 'ERROR',
+      message: 'Recipient phone must use E.164 format (e.g. +27824419012).',
+    });
+  }
+
+  const headerText = payload.interactive?.header?.text ?? '';
+  if (headerText.trim().length === 0) {
+    errors.push({
+      field: 'header',
+      severity: 'ERROR',
+      message: 'Header text cannot be empty.',
+    });
+  } else if (headerText.length > WA_LIMITS.HEADER_MAX) {
+    errors.push({
+      field: 'header',
+      severity: 'ERROR',
+      message: `Header exceeds ${WA_LIMITS.HEADER_MAX} characters (${headerText.length}/${WA_LIMITS.HEADER_MAX}).`,
+    });
+  }
+
+  const bodyText = payload.interactive?.body?.text ?? '';
+  if (bodyText.trim().length === 0) {
+    errors.push({
+      field: 'body',
+      severity: 'ERROR',
+      message: 'Body text cannot be empty.',
+    });
+  } else if (bodyText.length > WA_LIMITS.BODY_MAX) {
+    errors.push({
+      field: 'body',
+      severity: 'ERROR',
+      message: `Body exceeds ${WA_LIMITS.BODY_MAX} characters (${bodyText.length}/${WA_LIMITS.BODY_MAX}).`,
+    });
+  }
+
+  const footerText = payload.interactive?.footer?.text ?? '';
+  if (footerText.length > WA_LIMITS.FOOTER_MAX) {
+    errors.push({
+      field: 'footer',
+      severity: 'ERROR',
+      message: `Footer exceeds ${WA_LIMITS.FOOTER_MAX} characters (${footerText.length}/${WA_LIMITS.FOOTER_MAX}).`,
+    });
+  }
+
+  const buttons = payload.interactive?.action?.buttons ?? [];
+  if (buttons.length < 1 || buttons.length > WA_LIMITS.BUTTON_COUNT_MAX) {
+    errors.push({
+      field: 'buttons',
+      severity: 'ERROR',
+      message: `Interactive cards require 1 to ${WA_LIMITS.BUTTON_COUNT_MAX} reply buttons (found ${buttons.length}).`,
+    });
+  }
+
+  const seenTitles = new Set<string>();
+  const seenIds = new Set<string>();
+  buttons.forEach((btn, idx) => {
+    const label = `Button ${idx + 1}`;
+    const title = btn.reply?.title ?? '';
+    const id = btn.reply?.id ?? '';
+
+    if (title.trim().length === 0) {
+      errors.push({
+        field: `buttons[${idx}].title`,
+        severity: 'ERROR',
+        message: `${label} title cannot be empty.`,
+      });
+    } else if (title.length > WA_LIMITS.BUTTON_TITLE_MAX) {
+      errors.push({
+        field: `buttons[${idx}].title`,
+        severity: 'ERROR',
+        message: `${label} title exceeds ${WA_LIMITS.BUTTON_TITLE_MAX} characters (${title.length}/${WA_LIMITS.BUTTON_TITLE_MAX}).`,
+      });
+    }
+    const normTitle = title.trim().toLowerCase();
+    if (normTitle && seenTitles.has(normTitle)) {
+      errors.push({
+        field: `buttons[${idx}].title`,
+        severity: 'ERROR',
+        message: `${label} duplicates another button title ("${title}").`,
+      });
+    }
+    seenTitles.add(normTitle);
+
+    if (id.trim().length === 0) {
+      errors.push({
+        field: `buttons[${idx}].id`,
+        severity: 'ERROR',
+        message: `${label} callback ID cannot be empty.`,
+      });
+    } else if (id.length > 256) {
+      errors.push({
+        field: `buttons[${idx}].id`,
+        severity: 'ERROR',
+        message: `${label} callback ID exceeds Meta 256-char limit.`,
+      });
+    }
+    if (id && seenIds.has(id)) {
+      errors.push({
+        field: `buttons[${idx}].id`,
+        severity: 'ERROR',
+        message: `${label} duplicates another button ID ("${id}").`,
+      });
+    }
+    seenIds.add(id);
+
+    if (id.trim().length > 0) {
+      const parsed = parseButtonId(id);
+      if (!parsed) {
+        warnings.push({
+          field: `buttons[${idx}].id`,
+          severity: 'WARNING',
+          message: `${label} ID is valid for Meta but does not match Kalahari webhook format (doc:<ACTION>:<docId>:<ROLE>:<version>).`,
+        });
+      } else {
+        const safeExpected = expectedDocId
+          ? expectedDocId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
+          : null;
+        if (safeExpected && parsed.docId !== safeExpected) {
+          warnings.push({
+            field: `buttons[${idx}].id`,
+            severity: 'WARNING',
+            message: `${label} ID targets docId "${parsed.docId}" instead of "${safeExpected}".`,
+          });
+        }
+        if (expectedVersion !== undefined && parsed.version !== expectedVersion) {
+          warnings.push({
+            field: `buttons[${idx}].id`,
+            severity: 'WARNING',
+            message: `${label} ID targets v${parsed.version} instead of active v${expectedVersion} (webhook will reject as stale).`,
+          });
+        }
+      }
+    }
+  });
+
+  if (/\{\{[a-zA-Z0-9_]+\}\}/.test(`${headerText} ${bodyText} ${footerText}`)) {
+    warnings.push({
+      field: 'variables',
+      severity: 'WARNING',
+      message: 'Unresolved {{variable}} token detected in message copy.',
+    });
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    metrics: {
+      ...metrics,
+      allValid: errors.length === 0,
+    },
+  };
+}
+

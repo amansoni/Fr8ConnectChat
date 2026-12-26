@@ -1,17 +1,25 @@
 import { useState } from 'react';
-import { Check, Copy, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Check, Copy, AlertTriangle, CheckCircle2, Terminal } from 'lucide-react';
 import type {
   BillingStage,
   CardAudience,
+  ExtractedDocumentRecord,
   GeneratedWhatsAppCard,
 } from '../../shared/types.ts';
+import { WhatsAppTemplateCustomizer } from './WhatsAppTemplateCustomizer.tsx';
+
+type PreviewMode = 'PREVIEW' | 'CUSTOMIZE' | 'JSON';
 
 interface WhatsAppCardPreviewProps {
   driverCard: GeneratedWhatsAppCard;
   dispatcherCard: GeneratedWhatsAppCard;
   billingStage: BillingStage;
+  doc?: ExtractedDocumentRecord;
   onButtonTap?: (buttonId: string, audience: CardAudience, title: string) => void;
   tapping?: boolean;
+  savingTemplate?: boolean;
+  onSaveTemplate?: (audience: CardAudience, nextCard: GeneratedWhatsAppCard) => Promise<void>;
+  onResetAuto?: () => void;
   lastActionNotice?: string | null;
 }
 
@@ -24,12 +32,26 @@ const STAGE_LABEL: Record<BillingStage, string> = {
   HOLD_QUERY: 'On Billing Hold / Query',
 };
 
+function buildMetaCurlSnippet(message: GeneratedWhatsAppCard['message']): string {
+  const escaped = JSON.stringify(message).replace(/'/g, "'\\''");
+  return [
+    'curl -X POST "https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages" \\',
+    '  -H "Authorization: Bearer ${WA_ACCESS_TOKEN}" \\',
+    '  -H "Content-Type: application/json" \\',
+    `  -d '${escaped}'`,
+  ].join('\n');
+}
+
 export function WhatsAppCardPreview({
   driverCard,
   dispatcherCard,
   billingStage,
+  doc,
   onButtonTap,
   tapping = false,
+  savingTemplate = false,
+  onSaveTemplate,
+  onResetAuto,
   lastActionNotice,
 }: WhatsAppCardPreviewProps) {
   const [audience, setAudience] = useState<CardAudience>(
@@ -37,19 +59,31 @@ export function WhatsAppCardPreview({
       ? 'DISPATCHER'
       : 'DRIVER'
   );
-  const [showJson, setShowJson] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [mode, setMode] = useState<PreviewMode>('PREVIEW');
+  const [copiedTarget, setCopiedTarget] = useState<'json' | 'curl' | null>(null);
 
+  const canCustomize = Boolean(doc && onSaveTemplate && onResetAuto);
+  const activeMode: PreviewMode = mode === 'CUSTOMIZE' && !canCustomize ? 'PREVIEW' : mode;
   const activeCard = audience === 'DRIVER' ? driverCard : dispatcherCard;
   const { header, body, footer, action } = activeCard.message.interactive;
   const m = activeCard.metrics;
   const isLocked = billingStage === 'DISPATCHER_APPROVED_BILLING';
 
-  const handleCopy = async () => {
+  const handleCopyJson = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(activeCard.message, null, 2));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopiedTarget('json');
+      window.setTimeout(() => setCopiedTarget(null), 1800);
+    } catch {
+      // Clipboard unavailable in restricted context
+    }
+  };
+
+  const handleCopyCurl = async () => {
+    try {
+      await navigator.clipboard.writeText(buildMetaCurlSnippet(activeCard.message));
+      setCopiedTarget('curl');
+      window.setTimeout(() => setCopiedTarget(null), 1800);
     } catch {
       // Clipboard unavailable in restricted context
     }
@@ -57,12 +91,12 @@ export function WhatsAppCardPreview({
 
   return (
     <div className="bg-surface border border-border-hairline rounded-lg flex flex-col overflow-hidden">
-      <div className="px-4 py-3 border-b border-border-hairline flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3 border-b border-border-hairline flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 p-1 bg-surface-muted rounded-md">
           <button
             type="button"
             onClick={() => setAudience('DRIVER')}
-            className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
               audience === 'DRIVER'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
@@ -73,7 +107,7 @@ export function WhatsAppCardPreview({
           <button
             type="button"
             onClick={() => setAudience('DISPATCHER')}
-            className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
               audience === 'DISPATCHER'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
@@ -83,21 +117,41 @@ export function WhatsAppCardPreview({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 p-1 bg-surface-muted rounded-md">
           <button
             type="button"
-            onClick={() => setShowJson((prev) => !prev)}
-            className="px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink border border-border-hairline rounded-md transition-colors whitespace-nowrap shrink-0"
+            onClick={() => setMode('PREVIEW')}
+            className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+              activeMode === 'PREVIEW'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-muted hover:text-ink'
+            }`}
           >
-            {showJson ? 'Preview Card' : 'Inspect JSON'}
+            Preview
           </button>
+          {canCustomize && (
+            <button
+              type="button"
+              onClick={() => setMode('CUSTOMIZE')}
+              className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                activeMode === 'CUSTOMIZE'
+                  ? 'bg-surface text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Customize
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink border border-border-hairline rounded-md transition-colors whitespace-nowrap shrink-0"
+            onClick={() => setMode('JSON')}
+            className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+              activeMode === 'JSON'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-muted hover:text-ink'
+            }`}
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-nominal" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied' : 'Copy JSON'}</span>
+            JSON
           </button>
         </div>
       </div>
@@ -111,11 +165,56 @@ export function WhatsAppCardPreview({
         </span>
       </div>
 
-      {showJson ? (
-        <div className="p-4 bg-slate-950 text-slate-100 overflow-x-auto max-h-[460px]">
-          <pre className="text-[12px] leading-relaxed font-mono">
-            {JSON.stringify(activeCard.message, null, 2)}
-          </pre>
+      {activeMode === 'CUSTOMIZE' && doc && onSaveTemplate && onResetAuto ? (
+        <WhatsAppTemplateCustomizer
+          key={`${doc.id}-${audience}-${activeCard.generatedAt}`}
+          doc={doc}
+          audience={audience}
+          activeCard={activeCard}
+          billingStage={billingStage}
+          locked={isLocked}
+          saving={savingTemplate}
+          onSaveTemplate={onSaveTemplate}
+          onResetAuto={onResetAuto}
+        />
+      ) : activeMode === 'JSON' ? (
+        <div className="bg-slate-950 text-slate-100">
+          <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-mono text-slate-400">
+              Meta Cloud API · v21.0
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyCurl}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 rounded transition-colors whitespace-nowrap shrink-0"
+              >
+                {copiedTarget === 'curl' ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Terminal className="w-3 h-3" />
+                )}
+                <span>{copiedTarget === 'curl' ? 'Copied cURL' : 'Copy cURL'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyJson}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 rounded transition-colors whitespace-nowrap shrink-0"
+              >
+                {copiedTarget === 'json' ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>{copiedTarget === 'json' ? 'Copied' : 'Copy JSON'}</span>
+              </button>
+            </div>
+          </div>
+          <div className="p-4 overflow-x-auto max-h-[460px]">
+            <pre className="text-[12px] leading-relaxed font-mono">
+              {JSON.stringify(activeCard.message, null, 2)}
+            </pre>
+          </div>
         </div>
       ) : (
         <div className="p-4 wa-chat-pattern">

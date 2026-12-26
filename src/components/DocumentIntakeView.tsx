@@ -7,6 +7,7 @@ import type {
   DriverRecord,
   ExtractedDocumentRecord,
   ExtractedField,
+  GeneratedWhatsAppCard,
   TripRecord,
   VehicleRecord,
 } from '../../shared/types.ts';
@@ -86,6 +87,7 @@ export function DocumentIntakeView({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [tapping, setTapping] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -288,6 +290,51 @@ export function DocumentIntakeView({
       setErrorMsg(err instanceof Error ? err.message : 'Failed to regenerate cards.');
     } finally {
       setRebuilding(false);
+    }
+  };
+
+  const handleSaveCustomizedTemplate = async (
+    audience: CardAudience,
+    nextCard: GeneratedWhatsAppCard
+  ) => {
+    if (!activeDoc) return;
+    setSavingTemplate(true);
+    setErrorMsg(null);
+    setActionNotice(null);
+    try {
+      const nowIso = new Date().toISOString();
+      const patch: Partial<ExtractedDocumentRecord> = {
+        ...(audience === 'DRIVER' ? { driverCard: nextCard } : { dispatcherCard: nextCard }),
+        updatedAt: nowIso,
+      };
+      await updateDocumentRecord(activeDoc.id, patch);
+      const updatedDoc: ExtractedDocumentRecord = { ...activeDoc, ...patch };
+      onDocumentsChanged(documents.map((d) => (d.id === activeDoc.id ? updatedDoc : d)));
+
+      const logEntry: ActionLogRecord = {
+        id: `log-${Date.now()}`,
+        ownerId,
+        actionType: 'WHATSAPP_CARD_GENERATED',
+        sourceEntityId: activeDoc.id,
+        summary: `Saved customized ${audience} WhatsApp template for ${activeDoc.tripRef} (v${activeDoc.version})`,
+        payload: {
+          action_type: 'WHATSAPP_CARD_GENERATED',
+          customized: true,
+          audience,
+          docId: activeDoc.id,
+          version: activeDoc.version,
+          message: nextCard.message,
+        },
+        createdAt: nowIso,
+      };
+      await appendActionLog(logEntry);
+      onLogAppended(logEntry);
+      setActionNotice(`Custom ${audience.toLowerCase()} WhatsApp template saved for ${activeDoc.tripRef}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save customized template.');
+      throw err;
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -622,8 +669,12 @@ export function DocumentIntakeView({
               driverCard={activeDoc.driverCard}
               dispatcherCard={activeDoc.dispatcherCard}
               billingStage={activeDoc.billingStage}
+              doc={activeDoc}
               onButtonTap={handleCardButtonTap}
               tapping={tapping}
+              savingTemplate={savingTemplate}
+              onSaveTemplate={handleSaveCustomizedTemplate}
+              onResetAuto={handleRebuildCards}
               lastActionNotice={actionNotice}
             />
           </div>

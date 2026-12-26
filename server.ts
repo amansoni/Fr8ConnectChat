@@ -11,6 +11,7 @@ import {
   parseButtonId,
   resolveButtonTransition,
   runDocumentAnomalyChecks,
+  validateMetaWhatsAppPayload,
 } from './shared/whatsappCardEngine.ts';
 import type {
   DocumentType,
@@ -422,6 +423,161 @@ app.post('/api/whatsapp/callback', (req, res) => {
     driverCard,
     dispatcherCard,
     updatedAt: nowIso,
+  });
+});
+
+const testPayloadRequestSchema = z.object({
+  docId: z.string().min(1).max(128),
+  currentStage: z.enum([
+    'EXTRACTED',
+    'DRIVER_CONFIRMED',
+    'DISPATCHER_APPROVED_BILLING',
+    'DISPUTED',
+    'REUPLOAD_REQUESTED',
+    'HOLD_QUERY',
+  ]),
+  currentVersion: z.number().int().min(1),
+  simulateButtonId: z.string().max(256).optional(),
+  payload: z.object({
+    messaging_product: z.string(),
+    recipient_type: z.literal('individual'),
+    to: z.string(),
+    type: z.string(),
+    interactive: z.object({
+      type: z.string(),
+      header: z.object({ type: z.literal('text'), text: z.string() }),
+      body: z.object({ text: z.string() }),
+      footer: z.object({ text: z.string() }),
+      action: z.object({
+        buttons: z.array(
+          z.object({
+            type: z.literal('reply'),
+            reply: z.object({
+              id: z.string(),
+              title: z.string(),
+            }),
+          })
+        ),
+      }),
+    }),
+  }),
+});
+
+app.post('/api/whatsapp/test-payload', (req, res) => {
+  const parsed = testPayloadRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      valid: false,
+      error: 'Payload structure does not match Meta Cloud API interactive button schema.',
+      details: parsed.error.flatten(),
+    });
+    return;
+  }
+
+  const { docId, currentStage, currentVersion, simulateButtonId, payload } = parsed.data;
+  const validation = validateMetaWhatsAppPayload(
+    payload as Parameters<typeof validateMetaWhatsAppPayload>[0],
+    docId,
+    currentVersion
+  );
+
+  let callbackSimulation: {
+    buttonId: string;
+    parsed: ReturnType<typeof parseButtonId>;
+    accepted: boolean;
+    reason: string;
+    nextStage?: BillingStage;
+    nextActionType?: string;
+    webhookSample?: Record<string, unknown>;
+  } | null = null;
+
+  if (simulateButtonId) {
+    const decoded = parseButtonId(simulateButtonId);
+    const matchedButton = payload.interactive.action.buttons.find(
+      (b) => b.reply.id === simulateButtonId
+    );
+    const safeDocId = docId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+
+    if (!decoded) {
+      callbackSimulation = {
+        buttonId: simulateButtonId,
+        parsed: null,
+        accepted: false,
+        reason: 'Malformed button ID — expected doc:<ACTION>:<docId>:<ROLE>:<version>.',
+      };
+    } else if (decoded.docId !== safeDocId) {
+      callbackSimulation = {
+        buttonId: simulateButtonId,
+        parsed: decoded,
+        accepted: false,
+        reason: `Document mismatch (ID targets "${decoded.docId}", active doc is "${safeDocId}").`,
+      };
+    } else if (decoded.version !== currentVersion) {
+      callbackSimulation = {
+        buttonId: simulateButtonId,
+        parsed: decoded,
+        accepted: false,
+        reason: `Stale card version (ID targets v${decoded.version}, active doc is v${currentVersion}).`,
+      };
+    } else {
+      const transition = resolveButtonTransition(currentStage, decoded.action, decoded.role);
+      callbackSimulation = {
+        buttonId: simulateButtonId,
+        parsed: decoded,
+        accepted: transition.allowed,
+        reason: transition.reason,
+        nextStage: transition.nextStage,
+        nextActionType: transition.nextActionType,
+        webhookSample: {
+          object: 'whatsapp_business_account',
+          entry: [
+            {
+              changes: [
+                {
+                  field: 'messages',
+                  value: {
+                    messages: [
+                      {
+                        from: payload.to,
+                        type: 'interactive',
+                        interactive: {
+                          type: 'button_reply',
+                          button_reply: {
+                            id: simulateButtonId,
+                            title: matchedButton?.reply.title ?? decoded.action,
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      };
+    }
+  }
+
+  res.json({
+    action_type: 'WHATSAPP_PAYLOAD_TESTED',
+    dryRun: true,
+    validation,
+    metaSimulatedResponse: validation.valid
+      ? {
+          messaging_product: 'whatsapp',
+          contacts: [{ input: payload.to, wa_id: payload.to.replace(/^\+/, '') }],
+          messages: [{ id: `wamid.DRYRUN.${Date.now()}` }],
+        }
+      : {
+          error: {
+            message: validation.errors[0]?.message ?? 'Invalid message payload',
+            type: 'OAuthException',
+            code: 100,
+          },
+        },
+    callbackSimulation,
+    testedAt: new Date().toISOString(),
   });
 });
 
