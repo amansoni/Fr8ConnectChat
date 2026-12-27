@@ -122,7 +122,7 @@ export interface WaybillSavedDefaults {
 export const WAYBILL_DEFAULTS_KEY = 'kd_waybill_defaults_v1';
 
 const DEFAULT_CARRIER: WaybillSavedDefaults = {
-  carrierName: 'Kalahari Dispatch Freight (Pty) Ltd',
+  carrierName: 'Fr8ConnectionChat Freight (Pty) Ltd',
   carrierAddress: 'Plot 14, City Deep Logistics Park, Johannesburg, 2049, ZA',
   carrierTaxRef: 'VAT 4820291401 · C-BRTA Op. Reg.',
   consignorCompany: '',
@@ -422,7 +422,7 @@ export function generateWaybillPdf(
   doc.setFontSize(8.2);
   doc.setTextColor(203, 213, 225);
   doc.text(
-    `${data.carrierName || 'Kalahari Dispatch Freight'}  ·  SADC Consignment Note`,
+    `${data.carrierName || 'Fr8ConnectionChat Freight'}  ·  SADC Consignment Note`,
     marginX,
     17
   );
@@ -875,7 +875,7 @@ export function generateWaybillPdf(
     doc.setFontSize(6.8);
     doc.setTextColor(...slate500);
     doc.text(
-      `Kalahari Dispatch  ·  Generated ${stampUtc} UTC  ·  Verify final HS duties & origin certificates with a licensed customs agent.`,
+      `Fr8ConnectionChat  ·  Generated ${stampUtc} UTC  ·  Verify final HS duties & origin certificates with a licensed customs agent.`,
       marginX,
       pageH - 7.5
     );

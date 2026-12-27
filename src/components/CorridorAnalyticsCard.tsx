@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { APIProvider, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { CheckCircle2, Clock, RefreshCw } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Clock, RefreshCw } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -39,6 +39,8 @@ interface CorridorAnalyticsCardProps {
   actionLogs: ActionLogRecord[];
   onLogAppended: (log: ActionLogRecord) => void;
   onTrafficUpdated?: (snapshots: Partial<Record<CorridorId, CorridorTrafficSnapshot>>) => void;
+  externalRefreshNonce?: number;
+  externalCheckInNonce?: number;
 }
 
 const CORRIDOR_COLORS: Record<CorridorId, string> = {
@@ -260,11 +262,14 @@ export function CorridorAnalyticsCard({
   actionLogs,
   onLogAppended,
   onTrafficUpdated,
+  externalRefreshNonce = 0,
+  externalCheckInNonce = 0,
 }: CorridorAnalyticsCardProps) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [range, setRange] = useState<CorridorTimeRange>('7d');
   const [view, setView] = useState<ChartView>('breakdown');
   const [forecastMonth, setForecastMonth] = useState<number>(() => new Date().getMonth());
+  const [expanded, setExpanded] = useState(true);
 
   // Live Google Maps traffic state (cached 15 min in sessionStorage, fetched on demand)
   const [trafficSnapshots, setTrafficSnapshots] = useState<
@@ -373,6 +378,22 @@ export function CorridorAnalyticsCard({
     setRefreshNonce((prev) => prev + 1);
   };
 
+  useEffect(() => {
+    if (externalRefreshNonce > 0) {
+      setExpanded(true);
+      handleRefreshTraffic();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalRefreshNonce]);
+
+  useEffect(() => {
+    if (externalCheckInNonce > 0) {
+      setExpanded(true);
+      setShowCheckInForm(true);
+      setCheckInNotice(null);
+    }
+  }, [externalCheckInNonce]);
+
   const handleTrafficComplete = (
     next: Partial<Record<CorridorId, CorridorTrafficSnapshot>>
   ) => {
@@ -451,12 +472,23 @@ export function CorridorAnalyticsCard({
         </APIProvider>
       )}
 
-      <div className="px-5 py-4 border-b border-border-hairline flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-ink">Corridor Transit &amp; Border Delays</h2>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Live Google Maps approach congestion and logged dwell times across Beitbridge, Groblersbrug, Lebombo, Chirundu, Trans-Kalahari, Kasumbalesa, and Forbes
-          </p>
+      <div className="px-5 py-3.5 border-b border-border-hairline flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="min-w-0 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-ink">Corridor Transit &amp; Border Delays</h2>
+            <p className="text-xs text-ink-muted mt-0.5 truncate">
+              Maps traffic congestion, dwell logs &amp; risk across 7 SADC corridors
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-label={expanded ? 'Collapse corridor delays' : 'Expand corridor delays'}
+            className="hidden md:inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink border border-border-hairline rounded transition-colors shrink-0 xl:hidden"
+          >
+            <span>{expanded ? 'Hide' : 'Show'}</span>
+            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -537,6 +569,15 @@ export function CorridorAnalyticsCard({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-label={expanded ? 'Collapse corridor delays' : 'Expand corridor delays'}
+            className="hidden xl:inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-ink-muted hover:text-ink border border-border-hairline rounded-md transition-colors shrink-0"
+          >
+            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
@@ -632,6 +673,8 @@ export function CorridorAnalyticsCard({
       )}
 
       {/* Legend strip */}
+      {expanded && (
+      <>
       <div className="px-5 pt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         {view === 'breakdown' ? (
           <div className="flex flex-wrap items-center gap-4">
@@ -818,6 +861,8 @@ export function CorridorAnalyticsCard({
           </div>
         ))}
       </div>
+      </>
+      )}
     </section>
   );
 }

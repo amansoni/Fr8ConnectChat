@@ -31,12 +31,6 @@ import {
   getRiskLevelMeta,
   type CorridorRiskAssessment,
 } from '../lib/corridorRisk.ts';
-import {
-  extractLatestReadingsByCamera,
-  getWorstCorridorQueueReading,
-  laneStatusMeta,
-  readingSourceLabel,
-} from '../lib/borderCameras.ts';
 import { CorridorRiskBadge } from './CorridorRiskBadge.tsx';
 
 interface LiveCorridorMapViewProps {
@@ -391,10 +385,6 @@ export function LiveCorridorMapView({
     () => computeBorderDwellByCorridor(actionLogs, 7 * 24 * 60 * 60 * 1000),
     [actionLogs]
   );
-  const cameraReadings = useMemo(
-    () => extractLatestReadingsByCamera(actionLogs),
-    [actionLogs]
-  );
   const riskByBorderPost = useMemo(() => {
     const map = {} as Record<BorderPost, CorridorRiskAssessment>;
     (Object.keys(BORDER_POST_COORDS) as BorderPost[]).forEach((bp) => {
@@ -480,13 +470,6 @@ export function LiveCorridorMapView({
   const borderCoords = BORDER_POST_COORDS[borderOverride];
   const selectedBorderRisk = riskByBorderPost[borderOverride];
   const selectedBorderMeta = getRiskLevelMeta(selectedBorderRisk.level);
-  const selectedCorridorQueueReading =
-    borderOverride === 'Beitbridge' || borderOverride === 'Chirundu One-Stop'
-      ? getWorstCorridorQueueReading(
-          borderPostToCorridorId(borderOverride),
-          cameraReadings
-        )
-      : null;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -621,18 +604,6 @@ export function LiveCorridorMapView({
                 <p className="text-[11px] text-slate-700 leading-snug">
                   {selectedBorderRisk.weatherSummary}. {selectedBorderRisk.congestionSummary}.
                 </p>
-                {selectedCorridorQueueReading && (
-                  <div className="pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-800">
-                    <span>
-                      <strong>Camera/Queue:</strong> ~{selectedCorridorQueueReading.estimatedTruckCount} trucks ·{' '}
-                      {selectedCorridorQueueReading.estimatedQueueKm.toFixed(1)} km ·{' '}
-                      {laneStatusMeta(selectedCorridorQueueReading.laneStatus).label}
-                    </span>
-                    <span className="font-mono text-[10px] text-slate-600">
-                      {readingSourceLabel(selectedCorridorQueueReading.source)}
-                    </span>
-                  </div>
-                )}
               </div>
 
               {routeSummary && (

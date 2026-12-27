@@ -250,8 +250,7 @@ export type ActionEventType =
   | 'TEAM_MEMBER_UPDATED'
   | 'TEAM_MEMBER_REMOVED'
   | 'TARIFF_QUOTE_SAVED'
-  | 'WAYBILL_EXPORTED'
-  | 'QUEUE_CAMERA_ANALYZED';
+  | 'WAYBILL_EXPORTED';
 
 export type TeamRole =
   | 'DISPATCHER'

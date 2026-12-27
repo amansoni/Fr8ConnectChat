@@ -14,6 +14,7 @@ import {
   Users,
   Scale,
   LogOut,
+  Menu,
   Upload,
 } from 'lucide-react';
 import type {
@@ -67,6 +68,7 @@ import {
   WaybillExportModal,
   type WaybillModalState,
 } from './components/WaybillExportModal.tsx';
+import { MobileDrawer } from './components/MobileDrawer.tsx';
 
 type NavTab = 'overview' | 'intake' | 'compliance' | 'tariffs' | 'map' | 'logs' | 'team';
 
@@ -99,6 +101,7 @@ export default function App() {
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [focusedEntityId, setFocusedEntityId] = useState<string | null>(null);
 
   const [loadingFleet, setLoadingFleet] = useState(false);
@@ -599,7 +602,7 @@ export default function App() {
         {quotaBanner}
         <header className="px-6 py-4 border-b border-border-hairline bg-surface flex items-center justify-between gap-8">
           <span className="font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-            Kalahari Dispatch
+            Fr8ConnectionChat
           </span>
           <button
             type="button"
@@ -663,10 +666,10 @@ export default function App() {
       {quotaBanner}
       <div className="flex-1 flex min-w-0">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-60 bg-surface border-r border-border-hairline shrink-0">
+        <aside className="hidden md:flex md:flex-col md:w-52 lg:w-60 bg-surface border-r border-border-hairline shrink-0">
           <div className="px-5 py-4 border-b border-border-hairline space-y-2.5">
             <span className="font-display text-base font-bold tracking-tight text-ink whitespace-nowrap block">
-              Kalahari Dispatch
+              Fr8ConnectionChat
             </span>
             {myMemberships.length > 0 && (
               <select
@@ -734,27 +737,35 @@ export default function App() {
 
         {/* Main Workspace */}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="px-5 lg:px-7 py-3.5 bg-surface border-b border-border-hairline flex items-center justify-between gap-6">
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="lg:hidden font-display font-bold text-ink whitespace-nowrap">
-                Kalahari
+          <header className="px-3.5 sm:px-5 lg:px-7 py-3 bg-surface border-b border-border-hairline flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="md:hidden p-1.5 -ml-1 text-ink hover:bg-canvas rounded-md transition-colors shrink-0"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <span className="md:hidden font-display font-bold text-ink truncate">
+                Fr8ConnectionChat
               </span>
-              <span className="hidden sm:inline text-ink-subtle">Operations</span>
-              <span className="hidden sm:inline text-ink-subtle">/</span>
-              <h1 className="font-display text-base font-semibold text-ink truncate">
+              <span className="hidden md:inline text-ink-subtle shrink-0">Operations</span>
+              <span className="hidden md:inline text-ink-subtle shrink-0">/</span>
+              <h1 className="hidden md:block font-display text-base font-semibold text-ink truncate">
                 {TAB_TITLE[activeTab]}
               </h1>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden md:inline text-xs font-mono text-ink-muted whitespace-nowrap">
+              <span className="hidden lg:inline text-xs font-mono text-ink-muted whitespace-nowrap">
                 {ROLE_META[activeRole].shortLabel}
               </span>
               {permissions.canUploadDocs && (
                 <button
                   type="button"
                   onClick={() => handleNavigate('intake')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-brand hover:bg-brand-hover rounded-md transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-brand hover:bg-brand-hover rounded-md transition-colors whitespace-nowrap shrink-0"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload Slip</span>
@@ -762,24 +773,6 @@ export default function App() {
               )}
             </div>
           </header>
-
-          {/* Mobile Tab Strip */}
-          <nav className="lg:hidden flex items-center gap-1 px-4 py-2 bg-surface border-b border-border-hairline overflow-x-auto">
-            {NAV_ITEMS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleNavigate(id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
-                  activeTab === id
-                    ? 'bg-brand-soft text-brand'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
 
           <main className="flex-1 p-5 lg:p-7 max-w-[1440px] w-full mx-auto">
             {pendingMyInvites.length > 0 && activeTab !== 'team' && (
@@ -829,7 +822,6 @@ export default function App() {
                 canManageVehiclesDrivers={permissions.canManageVehiclesDrivers}
                 canUploadDocs={permissions.canUploadDocs}
                 canFlagFuel={permissions.canFlagFuel}
-                canLogActions={permissions.canLogActions}
               />
             ) : activeTab === 'intake' ? (
               <DocumentIntakeView
@@ -930,6 +922,22 @@ export default function App() {
           onLogAppended={handleLogAppended}
         />
       )}
+      <MobileDrawer
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        navItems={NAV_ITEMS}
+        activeTab={activeTab}
+        onSelectTab={(tab) => handleNavigate(tab)}
+        pendingInvitesCount={pendingMyInvites.length}
+        userDisplayName={user.displayName || 'Dispatcher'}
+        userEmail={user.email || ''}
+        activeRole={activeRole}
+        userUid={user.uid}
+        effectiveWorkspaceId={effectiveWorkspaceId}
+        myMemberships={myMemberships}
+        onSwitchWorkspace={handleSwitchWorkspace}
+        onSignOut={handleSignOut}
+      />
     </div>
   );
 }

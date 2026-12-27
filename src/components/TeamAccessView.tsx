@@ -121,7 +121,7 @@ export function TeamAccessView({
         displayName: displayName.slice(0, 120),
         role: inviteRole,
         status: 'PENDING',
-        invitedByEmail: (currentUserEmail || 'owner@kalahari.local').slice(0, 200),
+        invitedByEmail: (currentUserEmail || 'owner@fr8connectionchat.local').slice(0, 200),
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -243,7 +243,7 @@ export function TeamAccessView({
 
   const handleCopyInviteNote = async (invite: TeamInviteRecord) => {
     const appUrl = window.location.origin;
-    const text = `You've been invited to "${invite.workspaceName}" on Kalahari Dispatch as ${ROLE_META[invite.role].label}. Sign in with ${invite.email} at ${appUrl} to accept.`;
+    const text = `You've been invited to "${invite.workspaceName}" on Fr8ConnectionChat as ${ROLE_META[invite.role].label}. Sign in with ${invite.email} at ${appUrl} to accept.`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(invite.id);

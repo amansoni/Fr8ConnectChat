@@ -191,7 +191,7 @@ export function StandingTimeCalculatorCard({
 
   const handleCopyClaimSummary = async () => {
     const lines = [
-      'KALAHARI DISPATCH — STANDING-TIME / DEMURRAGE ESTIMATE',
+      'FR8CONNECTIONCHAT — STANDING-TIME / DEMURRAGE ESTIMATE',
       `Rate: ${formatMoney(prefs.dailyRate, prefs.currency)}/day (${formatMoney(hourlyRate, prefs.currency)}/hr) | Free-time SLA: ${prefs.freeTimeHrs}h`,
       '',
       ...rows.map(

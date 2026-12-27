@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import type {
   ActionLogRecord,
   ComplianceAlertRecord,
@@ -21,9 +21,9 @@ import {
 } from '../lib/corridorRisk.ts';
 import { CorridorRiskBadge } from './CorridorRiskBadge.tsx';
 import { CorridorAnalyticsCard } from './CorridorAnalyticsCard.tsx';
-import { BorderQueueCamerasCard } from './BorderQueueCamerasCard.tsx';
 import { StandingTimeCalculatorCard } from './StandingTimeCalculatorCard.tsx';
 import { FuelAnomalyCard } from './FuelAnomalyCard.tsx';
+import { MobileActionGrid } from './MobileActionGrid.tsx';
 import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
 import type { WaybillModalState } from './WaybillExportModal.tsx';
 
@@ -46,7 +46,6 @@ interface OverviewViewProps {
   canManageVehiclesDrivers?: boolean;
   canUploadDocs?: boolean;
   canFlagFuel?: boolean;
-  canLogActions?: boolean;
 }
 
 export function OverviewView({
@@ -68,11 +67,13 @@ export function OverviewView({
   canManageVehiclesDrivers = true,
   canUploadDocs = true,
   canFlagFuel = true,
-  canLogActions = true,
 }: OverviewViewProps) {
   const [trafficSnapshots, setTrafficSnapshots] = useState<
     Partial<Record<CorridorId, CorridorTrafficSnapshot>>
   >(() => readTrafficCache());
+  const [showDelaysMobile, setShowDelaysMobile] = useState(false);
+  const [externalRefreshNonce, setExternalRefreshNonce] = useState(0);
+  const [externalCheckInNonce, setExternalCheckInNonce] = useState(0);
   const dwellByCorridor = computeBorderDwellByCorridor(
     actionLogs,
     7 * 24 * 60 * 60 * 1000
@@ -156,76 +157,72 @@ export function OverviewView({
     );
   }
 
+  const handleMobileRefreshTraffic = () => {
+    setShowDelaysMobile(true);
+    setExternalRefreshNonce((n) => n + 1);
+  };
+
+  const handleMobileLogCheckIn = () => {
+    setShowDelaysMobile(true);
+    setExternalCheckInNonce((n) => n + 1);
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-surface border border-border-hairline rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-border-hairline">
-        <div className="p-5">
-          <p className="text-xs text-ink-muted">Pending 1-Tap Approvals</p>
-          <p className="mt-1.5 text-2xl font-semibold text-ink font-mono tabular-nums">
+    <div className="space-y-5">
+      {/* Mobile: Action-first landing with compact status strip & >=60px buttons */}
+      <MobileActionGrid
+        pendingDocs={pendingDocs}
+        expiringSoon={expiringSoon}
+        clearedTrips={clearedTrips}
+        totalTrips={trips.length}
+        activeRigs={activeRigs}
+        canUploadDocs={canUploadDocs}
+        onUploadSlip={() => onNavigate('intake')}
+        onOpenIntake={() => onNavigate('intake')}
+        onOpenCompliance={() => onNavigate('compliance')}
+        onRefreshTraffic={handleMobileRefreshTraffic}
+        onLogCheckIn={handleMobileLogCheckIn}
+      />
+
+      {/* Desktop: Single clean 4-column KPI strip */}
+      <div className="hidden md:grid grid-cols-4 bg-surface border border-border-hairline rounded-lg divide-x divide-border-hairline">
+        <div className="px-5 py-4">
+          <p className="text-xs text-ink-muted truncate">Pending 1-Tap Approvals</p>
+          <p className="mt-1 text-2xl font-semibold text-ink font-mono tabular-nums">
             {pendingDocs}
           </p>
-          <p className="mt-1 text-xs text-ink-subtle">Driver or dispatcher review open</p>
+          <p className="mt-0.5 text-[11px] text-ink-subtle truncate">Open driver/dispatch reviews</p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-ink-muted">Expiring in ≤ 14 Days</p>
-          <p className={`mt-1.5 text-2xl font-semibold font-mono tabular-nums ${expiringSoon > 0 ? 'text-critical' : 'text-nominal'}`}>
+        <div className="px-5 py-4">
+          <p className="text-xs text-ink-muted truncate">Expiring in ≤ 14 Days</p>
+          <p className={`mt-1 text-2xl font-semibold font-mono tabular-nums ${expiringSoon > 0 ? 'text-critical' : 'text-nominal'}`}>
             {expiringSoon}
           </p>
-          <p className="mt-1 text-xs text-ink-subtle">COF, PrDP, permits, BURS holds</p>
+          <p className="mt-0.5 text-[11px] text-ink-subtle truncate">COF, PrDP, permits &amp; BURS</p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-ink-muted">Pre-Cleared to Depart</p>
-          <p className="mt-1.5 text-2xl font-semibold text-nominal font-mono tabular-nums">
+        <div className="px-5 py-4">
+          <p className="text-xs text-ink-muted truncate">Pre-Cleared to Depart</p>
+          <p className="mt-1 text-2xl font-semibold text-nominal font-mono tabular-nums">
             {clearedTrips} / {trips.length}
           </p>
-          <p className="mt-1 text-xs text-ink-subtle">BURS &amp; statutory docs verified</p>
+          <p className="mt-0.5 text-[11px] text-ink-subtle truncate">BURS &amp; statutory docs verified</p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-ink-muted">Active Corridor Rigs</p>
-          <p className="mt-1.5 text-2xl font-semibold text-ink font-mono tabular-nums">
+        <div className="px-5 py-4">
+          <p className="text-xs text-ink-muted truncate">Active Corridor Rigs</p>
+          <p className="mt-1 text-2xl font-semibold text-ink font-mono tabular-nums">
             {activeRigs}
           </p>
-          <p className="mt-1 text-xs text-ink-subtle">Reporting GPS across SADC</p>
+          <p className="mt-0.5 text-[11px] text-ink-subtle truncate">Reporting GPS across SADC</p>
         </div>
       </div>
 
-      <CorridorAnalyticsCard
-        ownerId={ownerId}
-        trips={trips}
-        actionLogs={actionLogs}
-        onLogAppended={onLogAppended}
-        onTrafficUpdated={setTrafficSnapshots}
-      />
-
-      <BorderQueueCamerasCard
-        ownerId={ownerId}
-        actionLogs={actionLogs}
-        trafficSnapshots={trafficSnapshots}
-        onLogAppended={onLogAppended}
-        canLogActions={canLogActions}
-      />
-
-      <StandingTimeCalculatorCard
-        trips={trips}
-        actionLogs={actionLogs}
-        trafficSnapshots={trafficSnapshots}
-      />
-
-      <FuelAnomalyCard
-        ownerId={ownerId}
-        documents={documents}
-        trips={trips}
-        onNavigate={onNavigate}
-        onLogAppended={onLogAppended}
-        canFlag={canFlagFuel}
-      />
-
+      {/* Primary Operational Table — front and center above analytics */}
       <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-border-hairline flex items-center justify-between gap-4">
-          <div>
+        <div className="px-5 py-3.5 border-b border-border-hairline flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink">Active Cross-Border Trips</h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Live pre-clearance status and corridor routing across SADC border posts
+            <p className="text-xs text-ink-muted mt-0.5 truncate">
+              Pre-clearance gates and corridor risk across SADC border posts
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -358,7 +355,49 @@ export function OverviewView({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Mobile toggle for secondary corridor delays chart */}
+      <button
+        type="button"
+        onClick={() => setShowDelaysMobile((prev) => !prev)}
+        className="md:hidden w-full min-h-[48px] px-4 py-2.5 bg-surface border border-border-hairline rounded-lg flex items-center justify-between gap-2 text-sm font-medium text-ink"
+      >
+        <span>{showDelaysMobile ? 'Hide Corridor Delays' : 'View Corridor Delays'}</span>
+        {showDelaysMobile ? (
+          <ChevronUp className="w-4 h-4 text-ink-muted" />
+        ) : (
+          <ChevronDown className="w-4 h-4 text-ink-muted" />
+        )}
+      </button>
+
+      {/* Below the fold on desktop; collapsible behind toggle on mobile */}
+      <div className={showDelaysMobile ? 'block' : 'hidden md:block'}>
+        <CorridorAnalyticsCard
+          ownerId={ownerId}
+          trips={trips}
+          actionLogs={actionLogs}
+          onLogAppended={onLogAppended}
+          onTrafficUpdated={setTrafficSnapshots}
+          externalRefreshNonce={externalRefreshNonce}
+          externalCheckInNonce={externalCheckInNonce}
+        />
+      </div>
+
+      <StandingTimeCalculatorCard
+        trips={trips}
+        actionLogs={actionLogs}
+        trafficSnapshots={trafficSnapshots}
+      />
+
+      <FuelAnomalyCard
+        ownerId={ownerId}
+        documents={documents}
+        trips={trips}
+        onNavigate={onNavigate}
+        onLogAppended={onLogAppended}
+        canFlag={canFlagFuel}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="bg-surface border border-border-hairline rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-border-hairline flex items-center justify-between">
             <h3 className="text-sm font-semibold text-ink">WhatsApp Review Queue</h3>

@@ -144,7 +144,7 @@ function buildPresetMessage(
             .join('\n')
             .slice(0, 1024),
         },
-        footer: { text: `Kalahari Dispatch · v${doc.version}` },
+        footer: { text: `Fr8ConnectionChat · v${doc.version}` },
         action: {
           buttons: [
             {

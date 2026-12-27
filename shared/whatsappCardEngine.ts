@@ -315,7 +315,7 @@ export function buildConfirmationCard(
 
     const body = clampText(bodyLines.join('\n'), WA_LIMITS.BODY_MAX);
     const footer = clampText(
-      `Kalahari Dispatch · v${input.version} · ${input.vehicleReg}`,
+      `Fr8ConnectionChat · v${input.version} · ${input.vehicleReg}`,
       WA_LIMITS.FOOTER_MAX
     );
 
@@ -693,7 +693,7 @@ export function buildComplianceExpiryCard(params: {
       type: 'button',
       header: { type: 'text', text: header },
       body: { text: body },
-      footer: { text: 'Kalahari Compliance Engine' },
+      footer: { text: 'Fr8ConnectionChat Compliance' },
       action: {
         buttons: [
           {
@@ -744,7 +744,7 @@ export interface MetaValidationResult {
 
 /**
  * Validates a Meta WhatsApp Cloud API interactive button message payload
- * against Cloud API v21.0 limits and Kalahari callback ID parsing rules.
+ * against Cloud API v21.0 limits and Fr8ConnectionChat callback ID parsing rules.
  */
 export function validateMetaWhatsAppPayload(
   payload: WhatsAppInteractiveMessagePayload,
@@ -885,7 +885,7 @@ export function validateMetaWhatsAppPayload(
         warnings.push({
           field: `buttons[${idx}].id`,
           severity: 'WARNING',
-          message: `${label} ID is valid for Meta but does not match Kalahari webhook format (doc:<ACTION>:<docId>:<ROLE>:<version>).`,
+          message: `${label} ID is valid for Meta but does not match Fr8ConnectionChat webhook format (doc:<ACTION>:<docId>:<ROLE>:<version>).`,
         });
       } else {
         const safeExpected = expectedDocId
