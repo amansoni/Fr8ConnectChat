@@ -10,11 +10,18 @@ import type {
 } from '../../shared/types.ts';
 import { evaluatePreClearance } from '../lib/compliance.ts';
 import {
+  computeBorderDwellByCorridor,
   readTrafficCache,
   type CorridorId,
   type CorridorTrafficSnapshot,
 } from '../lib/borderCheckins.ts';
+import {
+  borderPostToCorridorId,
+  computeCorridorRisk,
+} from '../lib/corridorRisk.ts';
+import { CorridorRiskBadge } from './CorridorRiskBadge.tsx';
 import { CorridorAnalyticsCard } from './CorridorAnalyticsCard.tsx';
+import { BorderQueueCamerasCard } from './BorderQueueCamerasCard.tsx';
 import { StandingTimeCalculatorCard } from './StandingTimeCalculatorCard.tsx';
 import { FuelAnomalyCard } from './FuelAnomalyCard.tsx';
 import type { FleetEntityModalState } from './FleetDirectoryModal.tsx';
@@ -39,6 +46,7 @@ interface OverviewViewProps {
   canManageVehiclesDrivers?: boolean;
   canUploadDocs?: boolean;
   canFlagFuel?: boolean;
+  canLogActions?: boolean;
 }
 
 export function OverviewView({
@@ -60,10 +68,15 @@ export function OverviewView({
   canManageVehiclesDrivers = true,
   canUploadDocs = true,
   canFlagFuel = true,
+  canLogActions = true,
 }: OverviewViewProps) {
   const [trafficSnapshots, setTrafficSnapshots] = useState<
     Partial<Record<CorridorId, CorridorTrafficSnapshot>>
   >(() => readTrafficCache());
+  const dwellByCorridor = computeBorderDwellByCorridor(
+    actionLogs,
+    7 * 24 * 60 * 60 * 1000
+  );
   const pendingDocs = documents.filter(
     (d) => d.billingStage !== 'DISPATCHER_APPROVED_BILLING'
   ).length;
@@ -184,6 +197,14 @@ export function OverviewView({
         onTrafficUpdated={setTrafficSnapshots}
       />
 
+      <BorderQueueCamerasCard
+        ownerId={ownerId}
+        actionLogs={actionLogs}
+        trafficSnapshots={trafficSnapshots}
+        onLogAppended={onLogAppended}
+        canLogActions={canLogActions}
+      />
+
       <StandingTimeCalculatorCard
         trips={trips}
         actionLogs={actionLogs}
@@ -247,6 +268,11 @@ export function OverviewView({
                 const vehicle = vehicles.find((v) => v.id === trip.vehicleId);
                 const driver = drivers.find((d) => d.id === trip.driverId);
                 const gate = evaluatePreClearance(trip, vehicle, driver);
+                const corridorId = borderPostToCorridorId(trip.borderPost);
+                const corridorRisk = computeCorridorRisk(corridorId, {
+                  trafficSnapshot: trafficSnapshots[corridorId] ?? null,
+                  dwell: dwellByCorridor[corridorId],
+                });
 
                 return (
                   <tr key={trip.id} className="hover:bg-canvas/70 transition-colors">
@@ -261,7 +287,10 @@ export function OverviewView({
                       <div className="text-ink">
                         {trip.origin} → {trip.destination}
                       </div>
-                      <div className="text-xs text-ink-muted">{trip.borderPost}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                        <span>{trip.borderPost}</span>
+                        <CorridorRiskBadge risk={corridorRisk} compact />
+                      </div>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       {gate.cleared ? (

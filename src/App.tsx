@@ -829,6 +829,7 @@ export default function App() {
                 canManageVehiclesDrivers={permissions.canManageVehiclesDrivers}
                 canUploadDocs={permissions.canUploadDocs}
                 canFlagFuel={permissions.canFlagFuel}
+                canLogActions={permissions.canLogActions}
               />
             ) : activeTab === 'intake' ? (
               <DocumentIntakeView
@@ -873,6 +874,7 @@ export default function App() {
                 trips={trips}
                 vehicles={vehicles}
                 drivers={drivers}
+                actionLogs={actionLogs}
                 initialTripId={focusedEntityId}
                 onTripsChanged={setTrips}
                 onLogAppended={handleLogAppended}

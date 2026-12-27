@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   APIProvider,
   AdvancedMarker,
@@ -9,7 +9,7 @@ import {
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
-import { Navigation, AlertTriangle } from 'lucide-react';
+import { Navigation, AlertTriangle, CloudRain, Clock, Activity } from 'lucide-react';
 import {
   BORDER_POST_COORDS,
   type ActionLogRecord,
@@ -20,12 +20,31 @@ import {
 } from '../../shared/types.ts';
 import { appendActionLog, updateTripRecord } from '../lib/fleetStore.ts';
 import { evaluatePreClearance } from '../lib/compliance.ts';
+import {
+  computeBorderDwellByCorridor,
+  readTrafficCache,
+} from '../lib/borderCheckins.ts';
+import {
+  MONTH_LABELS,
+  borderPostToCorridorId,
+  computeCorridorRisk,
+  getRiskLevelMeta,
+  type CorridorRiskAssessment,
+} from '../lib/corridorRisk.ts';
+import {
+  extractLatestReadingsByCamera,
+  getWorstCorridorQueueReading,
+  laneStatusMeta,
+  readingSourceLabel,
+} from '../lib/borderCameras.ts';
+import { CorridorRiskBadge } from './CorridorRiskBadge.tsx';
 
 interface LiveCorridorMapViewProps {
   ownerId: string;
   trips: TripRecord[];
   vehicles: VehicleRecord[];
   drivers: DriverRecord[];
+  actionLogs?: ActionLogRecord[];
   initialTripId?: string | null;
   onTripsChanged: (next: TripRecord[]) => void;
   onLogAppended: (log: ActionLogRecord) => void;
@@ -63,12 +82,14 @@ function CorridorRouteOverlay({
   origin,
   waypoint,
   destination,
+  strokeColor = '#1E3A5F',
   onSummary,
   onError,
 }: {
   origin: { lat: number; lng: number };
   waypoint: { lat: number; lng: number };
   destination: { lat: number; lng: number };
+  strokeColor?: string;
   onSummary: (summary: RouteSummary) => void;
   onError: (err: string | null) => void;
 }) {
@@ -149,7 +170,7 @@ function CorridorRouteOverlay({
         const newLines = primaryRoute.createPolylines();
         newLines.forEach((polyline: MapPolylineLike) => {
           polyline.setOptions({
-            strokeColor: '#1E3A5F',
+            strokeColor,
             strokeWeight: 5,
             strokeOpacity: 0.9,
           });
@@ -185,6 +206,10 @@ function CorridorRouteOverlay({
   }, [routesLib, map, originKey, waypointKey, destKey]);
 
   useEffect(() => {
+    polylinesRef.current.forEach((p) => p.setOptions({ strokeColor }));
+  }, [strokeColor]);
+
+  useEffect(() => {
     return () => {
       polylinesRef.current.forEach((p) => p.setMap(null));
       polylinesRef.current = [];
@@ -192,6 +217,86 @@ function CorridorRouteOverlay({
   }, []);
 
   return null;
+}
+
+function shortBorderName(bp: BorderPost): string {
+  if (bp === "Groblersbrug/Martin's Drift") return 'Groblersbrug';
+  if (bp === 'Lebombo/Ressano Garcia') return 'Lebombo';
+  if (bp === 'Chirundu One-Stop') return 'Chirundu';
+  if (bp === 'Forbes/Machipanda') return 'Forbes';
+  return bp;
+}
+
+function BorderPostRiskMarker({
+  borderPost,
+  risk,
+  isSelected,
+  onSelect,
+}: {
+  borderPost: BorderPost;
+  risk: CorridorRiskAssessment;
+  isSelected: boolean;
+  onSelect: () => void;
+}) {
+  const [markerRef, marker] = useAdvancedMarkerRef();
+  const [open, setOpen] = useState(false);
+  const meta = getRiskLevelMeta(risk.level);
+
+  return (
+    <>
+      <AdvancedMarker
+        ref={markerRef}
+        position={{
+          lat: BORDER_POST_COORDS[borderPost].lat,
+          lng: BORDER_POST_COORDS[borderPost].lng,
+        }}
+        title={`${BORDER_POST_COORDS[borderPost].label} — Risk ${risk.score}/100 (${meta.label})`}
+        onClick={() => {
+          onSelect();
+          setOpen((prev) => !prev);
+        }}
+      >
+        <div
+          className={`flex items-center gap-1.5 px-2 py-1 bg-white rounded shadow-sm text-[10px] font-semibold text-slate-800 whitespace-nowrap border cursor-pointer ${
+            isSelected ? 'border-slate-900 ring-1 ring-slate-900/20' : 'border-slate-300'
+          }`}
+        >
+          <span>{shortBorderName(borderPost)}</span>
+          <span
+            className="inline-flex items-center gap-1 px-1 py-0.25 rounded font-mono tabular-nums text-[9px] text-white"
+            style={{ backgroundColor: meta.dotColor }}
+          >
+            {risk.score} {meta.shortLabel}
+          </span>
+        </div>
+      </AdvancedMarker>
+      {open && marker && (
+        <InfoWindow
+          anchor={marker}
+          maxWidth={270}
+          onCloseClick={() => setOpen(false)}
+        >
+          <div className="text-xs text-slate-900 space-y-1.5 p-0.5">
+            <div className="font-semibold text-[13px]">{BORDER_POST_COORDS[borderPost].label}</div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-slate-600">Predictive Risk ({risk.monthLabel})</span>
+              <span className="font-mono font-semibold" style={{ color: meta.dotColor }}>
+                {risk.score}/100 · {meta.shortLabel}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-700 pt-1 border-t border-slate-200 space-y-1">
+              <div><strong>Weather ({risk.weatherScore}):</strong> {risk.weatherSummary}</div>
+              <div><strong>Congestion ({risk.congestionScore}):</strong> {risk.congestionSummary}</div>
+              <div><strong>Live:</strong> {risk.liveSummary}</div>
+            </div>
+            <div className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+              {risk.recommendedAction}
+            </div>
+          </div>
+        </InfoWindow>
+      )}
+    </>
+  );
 }
 
 function RigMarker({
@@ -260,6 +365,7 @@ export function LiveCorridorMapView({
   trips,
   vehicles,
   drivers,
+  actionLogs = [],
   initialTripId,
   onTripsChanged,
   onLogAppended,
@@ -274,10 +380,33 @@ export function LiveCorridorMapView({
   const [borderOverride, setBorderOverride] = useState<BorderPost>(
     selectedTrip?.borderPost ?? "Groblersbrug/Martin's Drift"
   );
+  const [forecastMonth, setForecastMonth] = useState<number>(() => new Date().getMonth());
   const [routeSummary, setRouteSummary] = useState<RouteSummary | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const trafficSnapshots = useMemo(() => readTrafficCache(), []);
+  const dwellByCorridor = useMemo(
+    () => computeBorderDwellByCorridor(actionLogs, 7 * 24 * 60 * 60 * 1000),
+    [actionLogs]
+  );
+  const cameraReadings = useMemo(
+    () => extractLatestReadingsByCamera(actionLogs),
+    [actionLogs]
+  );
+  const riskByBorderPost = useMemo(() => {
+    const map = {} as Record<BorderPost, CorridorRiskAssessment>;
+    (Object.keys(BORDER_POST_COORDS) as BorderPost[]).forEach((bp) => {
+      const cid = borderPostToCorridorId(bp);
+      map[bp] = computeCorridorRisk(cid, {
+        monthIndex: forecastMonth,
+        trafficSnapshot: trafficSnapshots[cid] ?? null,
+        dwell: dwellByCorridor[cid],
+      });
+    });
+    return map;
+  }, [forecastMonth, trafficSnapshots, dwellByCorridor]);
 
   const handleSelectTrip = (trip: TripRecord) => {
     setSelectedTripId(trip.id);
@@ -349,16 +478,39 @@ export function LiveCorridorMapView({
   }
 
   const borderCoords = BORDER_POST_COORDS[borderOverride];
+  const selectedBorderRisk = riskByBorderPost[borderOverride];
+  const selectedBorderMeta = getRiskLevelMeta(selectedBorderRisk.level);
+  const selectedCorridorQueueReading =
+    borderOverride === 'Beitbridge' || borderOverride === 'Chirundu One-Stop'
+      ? getWorstCorridorQueueReading(
+          borderPostToCorridorId(borderOverride),
+          cameraReadings
+        )
+      : null;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       <div className="xl:col-span-4 space-y-4">
         <section className="bg-surface border border-border-hairline rounded-lg p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-ink">Route Optimization</h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Compare SADC border corridors using live Routes API calculations
-            </p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-ink">Route Optimization</h2>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Compare SADC corridors with seasonal weather &amp; congestion risk
+              </p>
+            </div>
+            <select
+              value={forecastMonth}
+              onChange={(e) => setForecastMonth(Number(e.target.value))}
+              aria-label="Seasonal risk month"
+              className="px-2 py-1 text-[11px] font-mono font-medium bg-canvas border border-border-hairline rounded text-ink shrink-0"
+            >
+              {MONTH_LABELS.map((label, idx) => (
+                <option key={label} value={idx}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="space-y-2">
@@ -366,12 +518,20 @@ export function LiveCorridorMapView({
               const v = vehicles.find((veh) => veh.id === trip.vehicleId);
               const d = drivers.find((drv) => drv.id === trip.driverId);
               const active = selectedTrip?.id === trip.id;
+              const tripRisk = riskByBorderPost[trip.borderPost];
               return (
-                <button
+                <div
                   key={trip.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleSelectTrip(trip)}
-                  className={`w-full text-left px-3.5 py-3 rounded-md border transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectTrip(trip);
+                    }
+                  }}
+                  className={`w-full text-left px-3.5 py-3 rounded-md border transition-colors cursor-pointer ${
                     active
                       ? 'bg-brand-soft border-brand text-ink'
                       : 'bg-surface border-border-hairline hover:bg-canvas text-ink'
@@ -379,17 +539,20 @@ export function LiveCorridorMapView({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold">{trip.tripRef}</span>
-                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-                      {trip.routeDistanceKm} km
-                    </span>
+                    <CorridorRiskBadge risk={tripRisk} compact />
                   </div>
                   <div className="text-xs text-ink mt-1">
                     {trip.origin} → {trip.destination}
                   </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    {v?.registration ?? '—'} · {d?.fullName ?? '—'} · {trip.borderPost}
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted mt-0.5">
+                    <span className="truncate">
+                      {v?.registration ?? '—'} · {d?.fullName ?? '—'} · {trip.borderPost}
+                    </span>
+                    <span className="font-mono tabular-nums shrink-0">
+                      {trip.routeDistanceKm} km
+                    </span>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -410,11 +573,67 @@ export function LiveCorridorMapView({
                 >
                   {(Object.keys(BORDER_POST_COORDS) as BorderPost[]).map((bp) => (
                     <option key={bp} value={bp}>
-                      {BORDER_POST_COORDS[bp].label}
+                      {BORDER_POST_COORDS[bp].label} — Risk {riskByBorderPost[bp].score} ({riskByBorderPost[bp].shortLabel})
                     </option>
                   ))}
                 </select>
               </label>
+
+              {/* Selected Border Predictive Risk Breakdown */}
+              <div className={`p-3 rounded-md border text-xs space-y-2 ${selectedBorderMeta.badgeClass}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {shortBorderName(borderOverride)} Risk · {selectedBorderRisk.monthLabel}
+                  </span>
+                  <span className="font-mono tabular-nums font-semibold">
+                    {selectedBorderRisk.score}/100 ({selectedBorderMeta.shortLabel})
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] text-slate-800">
+                  <div className="bg-white/75 rounded px-2 py-1 border border-black/5">
+                    <div className="inline-flex items-center gap-1 text-slate-500">
+                      <CloudRain className="w-3 h-3" />
+                      Weather
+                    </div>
+                    <div className="font-mono tabular-nums font-semibold">
+                      {selectedBorderRisk.weatherScore}
+                    </div>
+                  </div>
+                  <div className="bg-white/75 rounded px-2 py-1 border border-black/5">
+                    <div className="inline-flex items-center gap-1 text-slate-500">
+                      <Clock className="w-3 h-3" />
+                      Queue
+                    </div>
+                    <div className="font-mono tabular-nums font-semibold">
+                      {selectedBorderRisk.congestionScore}
+                    </div>
+                  </div>
+                  <div className="bg-white/75 rounded px-2 py-1 border border-black/5">
+                    <div className="inline-flex items-center gap-1 text-slate-500">
+                      <Activity className="w-3 h-3" />
+                      Live
+                    </div>
+                    <div className="font-mono tabular-nums font-semibold">
+                      {selectedBorderRisk.hasLiveSignal ? selectedBorderRisk.liveSignalScore : '—'}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-700 leading-snug">
+                  {selectedBorderRisk.weatherSummary}. {selectedBorderRisk.congestionSummary}.
+                </p>
+                {selectedCorridorQueueReading && (
+                  <div className="pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-800">
+                    <span>
+                      <strong>Camera/Queue:</strong> ~{selectedCorridorQueueReading.estimatedTruckCount} trucks ·{' '}
+                      {selectedCorridorQueueReading.estimatedQueueKm.toFixed(1)} km ·{' '}
+                      {laneStatusMeta(selectedCorridorQueueReading.laneStatus).label}
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-600">
+                      {readingSourceLabel(selectedCorridorQueueReading.source)}
+                    </span>
+                  </div>
+                )}
+              </div>
 
               {routeSummary && (
                 <div className="p-3 bg-canvas border border-border-hairline rounded-md grid grid-cols-2 gap-3 text-xs">
@@ -489,23 +708,16 @@ export function LiveCorridorMapView({
               })}
 
               {(Object.keys(BORDER_POST_COORDS) as BorderPost[]).map((bp) => (
-                <AdvancedMarker
+                <BorderPostRiskMarker
                   key={bp}
-                  position={{ lat: BORDER_POST_COORDS[bp].lat, lng: BORDER_POST_COORDS[bp].lng }}
-                  title={BORDER_POST_COORDS[bp].label}
-                >
-                  <div className="px-2 py-1 bg-white border border-slate-300 rounded shadow-xs text-[10px] font-semibold text-slate-800 whitespace-nowrap">
-                    {bp === "Groblersbrug/Martin's Drift"
-                      ? 'Groblersbrug'
-                      : bp === 'Lebombo/Ressano Garcia'
-                        ? 'Lebombo'
-                        : bp === 'Chirundu One-Stop'
-                          ? 'Chirundu'
-                          : bp === 'Forbes/Machipanda'
-                            ? 'Forbes'
-                            : bp}
-                  </div>
-                </AdvancedMarker>
+                  borderPost={bp}
+                  risk={riskByBorderPost[bp]}
+                  isSelected={bp === borderOverride}
+                  onSelect={() => {
+                    setBorderOverride(bp);
+                    setSavedNotice(null);
+                  }}
+                />
               ))}
 
               {selectedTrip && (
@@ -516,6 +728,7 @@ export function LiveCorridorMapView({
                     lat: selectedTrip.destinationLat,
                     lng: selectedTrip.destinationLng,
                   }}
+                  strokeColor={selectedBorderMeta.polylineColor}
                   onSummary={setRouteSummary}
                   onError={setRouteError}
                 />

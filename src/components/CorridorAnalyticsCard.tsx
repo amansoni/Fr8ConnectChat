@@ -25,6 +25,11 @@ import {
   type CorridorTimeRange,
   type CorridorTrafficSnapshot,
 } from '../lib/borderCheckins.ts';
+import {
+  MONTH_LABELS,
+  computeCorridorRisk,
+} from '../lib/corridorRisk.ts';
+import { CorridorRiskBadge } from './CorridorRiskBadge.tsx';
 
 type ChartView = 'breakdown' | 'trend';
 
@@ -259,6 +264,7 @@ export function CorridorAnalyticsCard({
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [range, setRange] = useState<CorridorTimeRange>('7d');
   const [view, setView] = useState<ChartView>('breakdown');
+  const [forecastMonth, setForecastMonth] = useState<number>(() => new Date().getMonth());
 
   // Live Google Maps traffic state (cached 15 min in sessionStorage, fetched on demand)
   const [trafficSnapshots, setTrafficSnapshots] = useState<
@@ -316,6 +322,12 @@ export function CorridorAnalyticsCard({
         delaySource = 'Baseline';
       }
 
+      const risk = computeCorridorRisk(seg.id, {
+        monthIndex: forecastMonth,
+        trafficSnapshot: traffic ?? null,
+        dwell,
+      });
+
       return {
         ...seg,
         color: CORRIDOR_COLORS[seg.id],
@@ -327,10 +339,11 @@ export function CorridorAnalyticsCard({
         approachDelayMins: traffic?.approachDelayMins ?? null,
         trafficFetchedAt: traffic?.fetchedAt ?? null,
         dwell,
+        risk,
         overSla: borderDelayHrs > SLA_DELAY_HRS,
       };
     });
-  }, [trips, range, dwellByCorridor, trafficSnapshots]);
+  }, [trips, range, dwellByCorridor, trafficSnapshots, forecastMonth]);
 
   const breakdownData = useMemo(
     () =>
@@ -511,6 +524,19 @@ export function CorridorAnalyticsCard({
               </button>
             ))}
           </div>
+
+          <select
+            value={forecastMonth}
+            onChange={(e) => setForecastMonth(Number(e.target.value))}
+            aria-label="Risk forecast month"
+            className="px-2.5 py-1.5 text-xs font-mono font-medium bg-surface border border-border-hairline rounded-md text-ink shrink-0"
+          >
+            {MONTH_LABELS.map((label, idx) => (
+              <option key={label} value={idx}>
+                Risk: {label}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -738,21 +764,13 @@ export function CorridorAnalyticsCard({
       {/* Corridor summary footer strip */}
       <div className="border-t border-border-hairline grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-y sm:divide-y-0 sm:gap-px bg-border-hairline">
         {corridorStats.map((s) => (
-          <div key={s.id} className="px-5 py-3.5 bg-canvas/95 flex flex-col gap-1">
+          <div key={s.id} className="px-5 py-3.5 bg-canvas/95 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+              <div className="min-w-0 truncate">
                 <span className="text-[13px] font-semibold text-ink">{s.name}</span>
-                <span className="ml-2 text-[11px] font-mono text-ink-subtle">{s.route}</span>
+                <span className="ml-1.5 text-[11px] font-mono text-ink-subtle">{s.route}</span>
               </div>
-              <span
-                className={`text-[11px] font-mono tabular-nums font-medium whitespace-nowrap ${
-                  s.overSla ? 'text-critical' : 'text-nominal'
-                }`}
-              >
-                {s.overSla
-                  ? `+${(s.borderDelayHrs - SLA_DELAY_HRS).toFixed(1)}h over SLA`
-                  : 'Within SLA'}
-              </span>
+              <CorridorRiskBadge risk={s.risk} compact />
             </div>
 
             <div className="flex items-baseline justify-between gap-3 text-xs">
@@ -770,18 +788,24 @@ export function CorridorAnalyticsCard({
                   {s.borderDelayHrs.toFixed(1)}h
                 </strong>
               </span>
-              <span className="text-[11px] font-mono tabular-nums text-ink-subtle whitespace-nowrap">
-                {s.delaySource}
+              <span
+                className={`text-[11px] font-mono tabular-nums font-medium whitespace-nowrap ${
+                  s.overSla ? 'text-critical' : 'text-nominal'
+                }`}
+              >
+                {s.overSla
+                  ? `+${(s.borderDelayHrs - SLA_DELAY_HRS).toFixed(1)}h SLA`
+                  : 'In SLA'}
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-2 text-[11px] text-ink-subtle font-mono tabular-nums">
-              <span>
+              <span className="truncate">
                 {s.approachDelayMins !== null
-                  ? `Approach: +${s.approachDelayMins}m traffic`
-                  : 'Approach: not synced'}
+                  ? `+${s.approachDelayMins}m traffic`
+                  : s.delaySource}
               </span>
-              <span>
+              <span className="whitespace-nowrap">
                 {s.dwell.inQueueCount > 0
                   ? `${s.dwell.inQueueCount} in queue`
                   : s.dwell.completedCount > 0
