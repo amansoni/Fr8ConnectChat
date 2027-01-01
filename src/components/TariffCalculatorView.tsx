@@ -95,7 +95,7 @@ export function TariffCalculatorView({
 
   const handleCopyQuote = async () => {
     const lines = [
-      'FR8CONNECTIONCHAT — TARIFF & CLEARING FEE COMPARISON',
+      'FR8CONNECTCHAT — TARIFF & CLEARING FEE COMPARISON',
       `Cargo: ${result.cargo.label} (${result.cargo.hsHint})`,
       `Mode: ${inputs.movement === 'IMPORT' ? 'Commercial Import' : 'Bonded Transit / Export'} | SADC CoO: ${inputs.hasSadcOriginCert ? 'YES (0% pref. duty)' : 'NO (MFN)'} | VAT Reg: ${inputs.hasVatRegistration ? 'YES (deferred)' : 'NO (cash at border)'}`,
       `CIF Value: ${formatCurrency(inputs.invoiceValue, inputs.currency)} | Rig: ${RIG_CLASS_META[inputs.rigClass].label}`,

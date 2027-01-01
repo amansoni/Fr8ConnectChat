@@ -40,7 +40,7 @@ export async function ensureUserProfile(user: {
   const promise = (async () => {
     const path = `users/${user.uid}`;
     const userRef = doc(db, 'users', user.uid);
-    const email = (user.email || 'user@fr8connectionchat.local').slice(0, 200);
+    const email = (user.email || 'user@fr8connectchat.local').slice(0, 200);
     const displayName = (
       user.displayName ||
       user.email?.split('@')[0] ||

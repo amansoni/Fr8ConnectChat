@@ -127,7 +127,7 @@ function docFieldGuidance(docType: DocumentType): string {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'fr8connectionchat-api' });
+  res.json({ status: 'ok', service: 'fr8connectchat-api' });
 });
 
 app.post('/api/documents/extract', async (req, res) => {
@@ -677,7 +677,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Fr8ConnectionChat listening on http://localhost:${PORT}`);
+    console.log(`fr8connectChat listening on http://localhost:${PORT}`);
   });
 }
 

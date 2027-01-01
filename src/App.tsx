@@ -602,7 +602,7 @@ export default function App() {
         {quotaBanner}
         <header className="px-6 py-4 border-b border-border-hairline bg-surface flex items-center justify-between gap-8">
           <span className="font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-            Fr8ConnectionChat
+            fr8connectChat
           </span>
           <button
             type="button"
@@ -669,7 +669,7 @@ export default function App() {
         <aside className="hidden md:flex md:flex-col md:w-52 lg:w-60 bg-surface border-r border-border-hairline shrink-0">
           <div className="px-5 py-4 border-b border-border-hairline space-y-2.5">
             <span className="font-display text-base font-bold tracking-tight text-ink whitespace-nowrap block">
-              Fr8ConnectionChat
+              fr8connectChat
             </span>
             {myMemberships.length > 0 && (
               <select
@@ -748,7 +748,7 @@ export default function App() {
                 <Menu className="w-5 h-5" />
               </button>
               <span className="md:hidden font-display font-bold text-ink truncate">
-                Fr8ConnectionChat
+                fr8connectChat
               </span>
               <span className="hidden md:inline text-ink-subtle shrink-0">Operations</span>
               <span className="hidden md:inline text-ink-subtle shrink-0">/</span>

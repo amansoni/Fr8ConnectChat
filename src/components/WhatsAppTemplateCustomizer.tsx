@@ -144,7 +144,7 @@ function buildPresetMessage(
             .join('\n')
             .slice(0, 1024),
         },
-        footer: { text: `Fr8ConnectionChat · v${doc.version}` },
+        footer: { text: `fr8connectChat · v${doc.version}` },
         action: {
           buttons: [
             {

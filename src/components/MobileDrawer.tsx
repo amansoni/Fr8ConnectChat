@@ -69,7 +69,7 @@ export function MobileDrawer<T extends string>({
       <aside className="relative z-10 w-72 max-w-[82vw] h-full bg-surface border-r border-border-hairline shadow-xl flex flex-col">
         <div className="px-4 py-3.5 border-b border-border-hairline flex items-center justify-between gap-3">
           <span className="font-display text-base font-bold tracking-tight text-ink truncate">
-            Fr8ConnectionChat
+            fr8connectChat
           </span>
           <button
             type="button"

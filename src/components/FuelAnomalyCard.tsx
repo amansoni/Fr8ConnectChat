@@ -111,7 +111,7 @@ export function FuelAnomalyCard({
 
   const handleCopyReport = async () => {
     const lines = [
-      'FR8CONNECTIONCHAT — FUEL BURN & DIESEL ANOMALY AUDIT',
+      'FR8CONNECTCHAT — FUEL BURN & DIESEL ANOMALY AUDIT',
       `Benchmark: ${prefs.benchmarkLPer100Km} L/100km (${kmPerLitre} km/L) | Variance Alert: +${prefs.varianceAlertPct}% | Tank Cap: ${prefs.maxTankCapacityL} L | Ref Price: R${prefs.referencePricePerL.toFixed(2)}/L`,
       '',
       ...rows.map((r) => {

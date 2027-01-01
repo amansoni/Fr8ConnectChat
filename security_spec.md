@@ -1,4 +1,4 @@
-# Security Specification — Fr8ConnectionChat Firestore Rules
+# Security Specification — fr8connectChat Firestore Rules
 
 ## 1. Data Invariants
 1. Every domain document (`vehicles`, `drivers`, `trips`, `documents`, `complianceAlerts`, `actionLogs`) MUST carry an immutable `ownerId` matching `request.auth.uid`.
